@@ -4,7 +4,7 @@ package balance
 
 // Entry 是一条归一化的额度/余额记录。
 type Entry struct {
-	// Provider 是供应商标识：glm 或 deepseek。
+	// Provider 是供应商标识：glm、deepseek、opencode-go 或 opencode-zen。
 	Provider string `json:"provider"`
 	// Label 是展示名，如 "5小时额度"。
 	Label string `json:"label"`
@@ -68,6 +68,17 @@ type OpenCodeWindow struct {
 	Status   string  `json:"status"`
 	Percent  float64 `json:"percent"`
 	ResetsAt string  `json:"resetsAt"`
+}
+
+// OpenCodeBillingResponse 对应 OpenCode Zen /console/api/billing/status 的返回结构。
+// 金额字段单位为 1/1,000,000 美分（MicroCents），以 JSON 字符串下发；
+// creditLimitMicroCents 可能为 null（无信用额度）。
+type OpenCodeBillingResponse struct {
+	BillingMode           string `json:"billingMode"`
+	Mode                  string `json:"mode"`
+	BalanceMicroCents     string `json:"balanceMicroCents"`
+	CreditLimitMicroCents string `json:"creditLimitMicroCents"`
+	AvailableMicroCents   string `json:"availableMicroCents"`
 }
 
 // DeepSeekBalanceResponse 对应 DeepSeek /user/balance 的返回结构。

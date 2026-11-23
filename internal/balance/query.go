@@ -65,6 +65,21 @@ func QueryOpenCode(client HostClient, endpoint, apiKey string, timeout time.Dura
 	return ParseOpenCode(body)
 }
 
+// QueryOpenCodeZen 查询 OpenCode Zen 账户余额并解析。
+func QueryOpenCodeZen(client HostClient, endpoint, apiKey string, timeout time.Duration) ([]Entry, error) {
+	if apiKey == "" {
+		return nil, fmt.Errorf("未配置 opencode_api_key")
+	}
+	body, errDo := client.DoHTTP(endpoint, map[string][]string{
+		"Authorization": {"Bearer " + apiKey},
+		"Accept":        {"application/json"},
+	}, timeout)
+	if errDo != nil {
+		return nil, errDo
+	}
+	return ParseOpenCodeZen(body)
+}
+
 // MarshalResult 把 Report 序列化为 management.handle 返回的 JSON 字节。
 func MarshalResult(report Report) ([]byte, error) {
 	return json.Marshal(report)

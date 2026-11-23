@@ -15,7 +15,7 @@ type Config struct {
 	GLMRegion string `yaml:"glm_region"`
 	// DeepSeekAPIKey 是 DeepSeek 开放平台的 API Key。
 	DeepSeekAPIKey string `yaml:"deepseek_api_key"`
-	// OpenCodeAPIKey 是 OpenCode Zen Go 套餐的 API Key。
+	// OpenCodeAPIKey 是 OpenCode Zen 的 API Key（Go 套餐用量与账户余额共用）。
 	OpenCodeAPIKey string `yaml:"opencode_api_key"`
 	// TimeoutSeconds 是单次上游查询的超时秒数，0 表示使用默认值。
 	TimeoutSeconds int `yaml:"timeout_seconds"`
@@ -53,6 +53,11 @@ func (c Config) DeepSeekEndpoint() string {
 // OpenCodeEndpoint 返回 OpenCode Zen Go 用量查询接口地址。
 func (c Config) OpenCodeEndpoint() string {
 	return "https://opencode.ai/zen/go/v1/usage"
+}
+
+// OpenCodeZenEndpoint 返回 OpenCode Zen 账户余额查询接口地址。
+func (c Config) OpenCodeZenEndpoint() string {
+	return "https://opencode.ai/console/api/billing/status"
 }
 
 // Timeout 返回有效的查询超时秒数。

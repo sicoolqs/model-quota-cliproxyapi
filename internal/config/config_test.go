@@ -27,6 +27,9 @@ func TestParseFields(t *testing.T) {
 	if parsed.OpenCodeEndpoint() != "https://opencode.ai/zen/go/v1/usage" {
 		t.Errorf("OpenCode 端点不符: %s", parsed.OpenCodeEndpoint())
 	}
+	if parsed.OpenCodeZenEndpoint() != "https://opencode.ai/console/api/billing/status" {
+		t.Errorf("OpenCode Zen 端点不符: %s", parsed.OpenCodeZenEndpoint())
+	}
 	if parsed.GLMEndpoint() != "https://api.z.ai/api/monitor/usage/quota/limit" {
 		t.Errorf("国际版端点不符: %s", parsed.GLMEndpoint())
 	}

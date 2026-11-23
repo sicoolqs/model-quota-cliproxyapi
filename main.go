@@ -1,6 +1,7 @@
 // model-quota 是 CLIProxyAPI 的原生动态库插件：
-// 实时查询智谱 GLM Coding Plan 用量、DeepSeek 账户余额与 OpenCode Zen Go 套餐
-// 用量，并通过插件自带 Management API 资源页面展示。请求统一经 host.http.do 宿主回调发出。
+// 实时查询智谱 GLM Coding Plan 用量、DeepSeek 账户余额与 OpenCode Zen（Go 套餐
+// 用量与账户余额），并通过插件自带 Management API 资源页面展示。请求统一经
+// host.http.do 宿主回调发出。
 package main
 
 /*
@@ -78,7 +79,7 @@ var resourceFS embed.FS
 
 const (
 	pluginID      = "model-quota"
-	pluginVersion = "0.4.3"
+	pluginVersion = "0.4.4"
 	// panelPath 作为静态资源路由注册 (/v0/resource/plugins/model-quota/panel)：仅提供无状态静态 UI。
 	// queryPath 作为受保护的管理路由注册 (/v0/management/plugins/model-quota/query)：强制要求管理密钥鉴权。
 	queryPath = "/plugins/model-quota/query"
@@ -208,7 +209,7 @@ func registrationPayload() map[string]any {
 			"Author":           "ZRZ-0805",
 			"GitHubRepository": "https://github.com/ZRZ-0805/cpa-plugin-model-quota",
 			"Logo":             "https://raw.githubusercontent.com/ZRZ-0805/cpa-plugin-model-quota/main/logo.svg",
-			"Description":      "实时查询智谱 GLM Coding Plan 用量、DeepSeek 账户余额与 OpenCode Zen Go 套餐用量，支持同供应商聚合展示、重置倒计时与官方 LOGO。 / Real-time quota and balance tracking for GLM Coding Plan, DeepSeek and OpenCode Go.",
+			"Description":      "实时查询智谱 GLM Coding Plan 用量、DeepSeek 账户余额、OpenCode Zen Go 套餐用量与 Zen 账户余额，支持同供应商聚合展示、重置倒计时与官方 LOGO。 / Real-time quota and balance tracking for GLM Coding Plan, DeepSeek and OpenCode Zen.",
 			"ConfigFields": []map[string]any{
 				{
 					"Name":        "glm_api_key",
@@ -230,7 +231,7 @@ func registrationPayload() map[string]any {
 				{
 					"Name":        "opencode_api_key",
 					"Type":        "string",
-					"Description": "OpenCode Zen Go 套餐 API Key",
+					"Description": "OpenCode Zen API Key（Go 套餐用量与账户余额共用）",
 				},
 				{
 					"Name":        "timeout_seconds",
@@ -302,8 +303,8 @@ type providerResult struct {
 }
 
 // runQuotaQueries 并行查询全部已配置的供应商并聚合为 Report。
-// 三家供应商互相独立，并行执行使单项上游延迟不互相叠加；
-// 条目按 glm → deepseek → opencode-go 固定顺序排列。
+// 四组查询互相独立，并行执行使单项上游延迟不互相叠加；
+// 条目按 glm → deepseek → opencode-go → opencode-zen 固定顺序排列。
 func runQuotaQueries(client balance.HostClient, cfg config.Config, timeout time.Duration) balance.Report {
 	report := balance.Report{Entries: []balance.Entry{}, Errors: map[string]string{}}
 	if cfg.GLMAPIKey == "" && cfg.DeepSeekAPIKey == "" && cfg.OpenCodeAPIKey == "" {
@@ -311,7 +312,7 @@ func runQuotaQueries(client balance.HostClient, cfg config.Config, timeout time.
 		report.FetchedAtMS = time.Now().UnixMilli()
 		return report
 	}
-	var glmRes, deepseekRes, opencodeRes providerResult
+	var glmRes, deepseekRes, opencodeRes, opencodeZenRes providerResult
 	var wg sync.WaitGroup
 	if cfg.GLMAPIKey != "" {
 		wg.Add(1)
@@ -330,17 +331,22 @@ func runQuotaQueries(client balance.HostClient, cfg config.Config, timeout time.
 		}()
 	}
 	if cfg.OpenCodeAPIKey != "" {
-		wg.Add(1)
+		wg.Add(2)
 		go func() {
 			defer wg.Done()
 			entries, errQuery := balance.QueryOpenCode(client, cfg.OpenCodeEndpoint(), cfg.OpenCodeAPIKey, timeout)
 			opencodeRes = providerResult{key: "opencode-go", entries: entries, err: errQuery}
 		}()
+		go func() {
+			defer wg.Done()
+			entries, errQuery := balance.QueryOpenCodeZen(client, cfg.OpenCodeZenEndpoint(), cfg.OpenCodeAPIKey, timeout)
+			opencodeZenRes = providerResult{key: "opencode-zen", entries: entries, err: errQuery}
+		}()
 	}
 	wg.Wait()
 	// 时间戳在全部查询完成后取值，面板的「更新于」反映实际完成时刻。
 	report.FetchedAtMS = time.Now().UnixMilli()
-	for _, res := range []providerResult{glmRes, deepseekRes, opencodeRes} {
+	for _, res := range []providerResult{glmRes, deepseekRes, opencodeRes, opencodeZenRes} {
 		if res.key == "" {
 			continue // 该供应商未配置 API Key
 		}

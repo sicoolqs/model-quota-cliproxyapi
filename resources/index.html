@@ -419,6 +419,9 @@ const ICONS = {
 </svg>`
 };
 
+// Zen 账户余额与 Go 套餐同属 OpenCode，复用同一官方 LOGO
+ICONS['opencode-zen'] = ICONS['opencode-go'];
+
 function formatRelativeTime(date) {
   const diffMs = date.getTime() - Date.now();
   if (diffMs <= 0) return '已到重置时间';
@@ -491,12 +494,12 @@ function render(report) {
 
     const title = document.createElement('div');
     title.className = 'provider-name';
-    title.textContent = provider === 'glm' ? '智谱 GLM' : (provider === 'deepseek' ? 'DeepSeek' : (provider === 'opencode-go' ? 'OpenCode Go' : provider.toUpperCase()));
+    title.textContent = provider === 'glm' ? '智谱 GLM' : (provider === 'deepseek' ? 'DeepSeek' : (provider === 'opencode-go' ? 'OpenCode Go' : (provider === 'opencode-zen' ? 'OpenCode Zen' : provider.toUpperCase())));
     names.appendChild(title);
 
     const tagline = document.createElement('div');
     tagline.className = 'provider-tagline';
-    tagline.textContent = provider === 'glm' ? 'BigModel Coding Plan' : (provider === 'opencode-go' ? 'Zen Go Plan' : '官方账户余额');
+    tagline.textContent = provider === 'glm' ? 'BigModel Coding Plan' : (provider === 'opencode-go' ? 'Zen Go Plan' : (provider === 'opencode-zen' ? 'Zen 账户余额' : '官方账户余额'));
     names.appendChild(tagline);
 
     info.appendChild(names);
@@ -524,19 +527,24 @@ function render(report) {
     card.appendChild(header);
 
     // Body 部分：所有同提供商的条目聚合在同一个卡片内
-    if (provider === 'deepseek') {
+    if (provider === 'deepseek' || provider === 'opencode-zen') {
+      const currency = provider === 'deepseek' ? '¥' : '$';
       for (const item of items) {
         const block = document.createElement('div');
         block.className = 'balance-display-block';
 
         const row = document.createElement('div');
         row.className = 'balance-amount-row';
-        row.innerHTML = `<span class="balance-currency">¥</span><span class="balance-number">${item.remaining}</span>`;
+        // OpenCode Zen 后端已带 $ 前缀，这里统一拆出货币符号单独渲染
+        const number = String(item.remaining || '').replace(/^(-?)\$/, '$1');
+        row.innerHTML = `<span class="balance-currency"></span><span class="balance-number"></span>`;
+        row.querySelector('.balance-currency').textContent = currency;
+        row.querySelector('.balance-number').textContent = number;
         block.appendChild(row);
 
         const meta = document.createElement('div');
         meta.className = 'balance-meta';
-        meta.textContent = item.detail || '账户余额 · 人民币 CNY';
+        meta.textContent = item.detail || (provider === 'deepseek' ? '账户余额 · 人民币 CNY' : '账户余额 · 美元 USD');
         block.appendChild(meta);
 
         card.appendChild(block);
@@ -602,7 +610,7 @@ function render(report) {
   }
 
   const errors = report.errors || {};
-  const errLines = Object.entries(errors).map(([p, m]) => (p === 'glm' ? '智谱 GLM' : (p === 'deepseek' ? 'DeepSeek' : (p === 'opencode-go' ? 'OpenCode Go' : p))) + ': ' + m);
+  const errLines = Object.entries(errors).map(([p, m]) => (p === 'glm' ? '智谱 GLM' : (p === 'deepseek' ? 'DeepSeek' : (p === 'opencode-go' ? 'OpenCode Go' : (p === 'opencode-zen' ? 'OpenCode Zen' : p)))) + ': ' + m);
   if (errLines.length > 0) {
     $('error-message').style.display = 'block';
     $('error-message').textContent = errLines.join('\n');

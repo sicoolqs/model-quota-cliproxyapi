@@ -21,6 +21,8 @@ func (s scriptedClient) DoHTTP(url string, headers map[string][]string, timeout 
 		return []byte(`{"code":200,"msg":"ok","data":{"limits":[{"type":"TOKENS_LIMIT","percentage":10}],"level":"lite"}}`), nil
 	case strings.Contains(url, "deepseek.com"):
 		return []byte(`{"is_available":true,"balance_infos":[{"currency":"CNY","total_balance":"1.00"}]}`), nil
+	case strings.Contains(url, "billing/status"):
+		return []byte(`{"billingMode":"prepaid","mode":"pay-as-you-go","balanceMicroCents":"999966720","creditLimitMicroCents":null,"availableMicroCents":"999966720"}`), nil
 	case strings.Contains(url, "opencode.ai"):
 		return []byte(`{"usage":{"rolling":{"status":"ok","percent":1,"resetsAt":"2026-10-31T00:00:00.000Z"},"weekly":{"status":"ok","percent":2,"resetsAt":"2026-11-01T00:00:00.000Z"},"monthly":{"status":"ok","percent":3,"resetsAt":"2026-11-02T00:00:00.000Z"}}}`), nil
 	default:
@@ -33,22 +35,25 @@ func TestRunQuotaQueriesParallelAndOrdered(t *testing.T) {
 	start := time.Now()
 	report := runQuotaQueries(scriptedClient{delay: 100 * time.Millisecond}, cfg, 5*time.Second)
 	elapsed := time.Since(start)
-	// 串行执行需 300ms；并行执行应接近单项延迟 100ms。
+	// 串行执行需 400ms；并行执行应接近单项延迟 100ms。
 	if elapsed > 250*time.Millisecond {
-		t.Fatalf("三家供应商应并行查询，实际耗时 %s", elapsed)
+		t.Fatalf("四组查询应并行执行，实际耗时 %s", elapsed)
 	}
 	if len(report.Errors) != 0 {
 		t.Fatalf("不应有查询错误: %v", report.Errors)
 	}
-	// glm 1 条 + deepseek 1 条 + opencode-go 3 条 = 5 条
-	if len(report.Entries) != 5 {
-		t.Fatalf("期望 5 条条目，得到 %d", len(report.Entries))
+	// glm 1 条 + deepseek 1 条 + opencode-go 3 条 + opencode-zen 1 条 = 6 条
+	if len(report.Entries) != 6 {
+		t.Fatalf("期望 6 条条目，得到 %d", len(report.Entries))
 	}
-	wantOrder := []string{"glm", "deepseek", "opencode-go", "opencode-go", "opencode-go"}
+	wantOrder := []string{"glm", "deepseek", "opencode-go", "opencode-go", "opencode-go", "opencode-zen"}
 	for i, want := range wantOrder {
 		if report.Entries[i].Provider != want {
 			t.Errorf("条目 %d 应为 %s，得到 %s", i, want, report.Entries[i].Provider)
 		}
+	}
+	if got := report.Entries[5].Remaining; got != "$9.9996672" {
+		t.Errorf("OpenCode Zen 可用余额应为 $9.9996672，得到 %q", got)
 	}
 	if report.FetchedAtMS < start.Add(90*time.Millisecond).UnixMilli() {
 		t.Errorf("FetchedAtMS 应在查询完成后设置，start=%d fetched=%d", start.UnixMilli(), report.FetchedAtMS)
@@ -62,6 +67,32 @@ func TestRunQuotaQueriesConfigError(t *testing.T) {
 	}
 	if len(report.Entries) != 0 {
 		t.Errorf("未配置时不应有条目，得到 %d", len(report.Entries))
+	}
+}
+
+// billingFailingClient 让 Zen 余额接口失败，其余接口正常，验证两组 OpenCode 查询互不影响。
+type billingFailingClient struct {
+	scriptedClient
+}
+
+func (c billingFailingClient) DoHTTP(url string, headers map[string][]string, timeout time.Duration) ([]byte, error) {
+	if strings.Contains(url, "billing/status") {
+		return nil, fmt.Errorf("billing unavailable")
+	}
+	return c.scriptedClient.DoHTTP(url, headers, timeout)
+}
+
+func TestRunQuotaQueriesOpenCodePartialFailure(t *testing.T) {
+	cfg := config.Config{OpenCodeAPIKey: "o"}
+	report := runQuotaQueries(billingFailingClient{}, cfg, 5*time.Second)
+	if len(report.Entries) != 3 {
+		t.Fatalf("Go 用量应正常返回 3 条条目，得到 %d", len(report.Entries))
+	}
+	if _, ok := report.Errors["opencode-zen"]; !ok {
+		t.Fatal("Zen 余额查询失败应记录在 opencode-zen 下")
+	}
+	if _, ok := report.Errors["opencode-go"]; ok {
+		t.Errorf("Go 用量不应受影响: %v", report.Errors)
 	}
 }
 

@@ -3,6 +3,7 @@ package balance
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -119,6 +120,89 @@ func ParseOpenCode(body []byte) ([]Entry, error) {
 		})
 	}
 	return entries, nil
+}
+
+// ParseOpenCodeZen 把 OpenCode Zen 账单状态接口的响应体解析为归一化条目。
+// 可用余额优先取 availableMicroCents，缺失时回退 balanceMicroCents。
+func ParseOpenCodeZen(body []byte) ([]Entry, error) {
+	var parsed OpenCodeBillingResponse
+	if errUnmarshal := json.Unmarshal(body, &parsed); errUnmarshal != nil {
+		return nil, fmt.Errorf("解析 OpenCode Zen 响应失败: %w", errUnmarshal)
+	}
+	availableRaw := strings.TrimSpace(parsed.AvailableMicroCents)
+	if availableRaw == "" {
+		availableRaw = strings.TrimSpace(parsed.BalanceMicroCents)
+	}
+	if availableRaw == "" {
+		return nil, fmt.Errorf("OpenCode Zen 响应中没有余额数据")
+	}
+	available, errFormat := formatUSDMicroCents(availableRaw)
+	if errFormat != nil {
+		return nil, errFormat
+	}
+	details := make([]string, 0, 3)
+	if label := openCodeBillingLabel(parsed.BillingMode, parsed.Mode); label != "" {
+		details = append(details, label)
+	}
+	if balanceRaw := strings.TrimSpace(parsed.BalanceMicroCents); balanceRaw != "" && balanceRaw != availableRaw {
+		if balance, errBalance := formatUSDMicroCents(balanceRaw); errBalance == nil {
+			details = append(details, "账户余额 "+balance)
+		}
+	}
+	if creditRaw := strings.TrimSpace(parsed.CreditLimitMicroCents); creditRaw != "" {
+		if credit, errCredit := formatUSDMicroCents(creditRaw); errCredit == nil {
+			details = append(details, "信用额度 "+credit)
+		}
+	}
+	return []Entry{{
+		Provider:  "opencode-zen",
+		Label:     "可用余额",
+		Remaining: available,
+		Detail:    strings.Join(details, " · "),
+	}}, nil
+}
+
+// openCodeBillingLabel 把计费模式转换为展示文本，未知取值原样保留。
+func openCodeBillingLabel(billingMode, mode string) string {
+	labels := make([]string, 0, 2)
+	switch strings.ToLower(strings.TrimSpace(billingMode)) {
+	case "":
+	case "prepaid":
+		labels = append(labels, "预付")
+	case "postpaid":
+		labels = append(labels, "后付")
+	default:
+		labels = append(labels, strings.TrimSpace(billingMode))
+	}
+	switch strings.ToLower(strings.TrimSpace(mode)) {
+	case "":
+	case "pay-as-you-go":
+		labels = append(labels, "按量付费")
+	default:
+		labels = append(labels, strings.TrimSpace(mode))
+	}
+	return strings.Join(labels, " · ")
+}
+
+// formatUSDMicroCents 把 MicroCents（百万分之一美分）整数文本格式化为美元，
+// 例：999966720 → "$9.9996672"。小数位保留实际精度并去掉末尾零。
+func formatUSDMicroCents(value string) (string, error) {
+	amount, errParse := strconv.ParseInt(value, 10, 64)
+	if errParse != nil {
+		return "", fmt.Errorf("OpenCode Zen 余额数值非法: %q", value)
+	}
+	sign := ""
+	if amount < 0 {
+		sign = "-"
+		amount = -amount
+	}
+	whole := amount / 100000000
+	fraction := amount % 100000000
+	if fraction == 0 {
+		return fmt.Sprintf("%s$%d", sign, whole), nil
+	}
+	fractionText := strings.TrimRight(fmt.Sprintf("%08d", fraction), "0")
+	return fmt.Sprintf("%s$%d.%s", sign, whole, fractionText), nil
 }
 
 // openCodeStatusDetail 把非 ok 的窗口状态转换为展示文本；ok 返回空。

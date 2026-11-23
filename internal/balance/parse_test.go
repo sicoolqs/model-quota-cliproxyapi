@@ -208,6 +208,80 @@ func TestParseOpenCodeEmptyData(t *testing.T) {
 	}
 }
 
+func TestParseOpenCodeZen(t *testing.T) {
+	body := []byte(`{"billingMode":"prepaid","mode":"pay-as-you-go","balanceMicroCents":"999966720","creditLimitMicroCents":null,"availableMicroCents":"999966720","canPurchaseCredits":true,"canEnableAutoRecharge":true}`)
+	entries, errParse := ParseOpenCodeZen(body)
+	if errParse != nil {
+		t.Fatalf("ParseOpenCodeZen 失败: %v", errParse)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("期望 1 条条目，得到 %d", len(entries))
+	}
+	entry := entries[0]
+	if entry.Provider != "opencode-zen" {
+		t.Errorf("Provider 应为 opencode-zen，得到 %q", entry.Provider)
+	}
+	if entry.Label != "可用余额" {
+		t.Errorf("Label 应为 可用余额，得到 %q", entry.Label)
+	}
+	if entry.Remaining != "$9.9996672" {
+		t.Errorf("可用余额应为 $9.9996672，得到 %q", entry.Remaining)
+	}
+	if entry.Detail != "预付 · 按量付费" {
+		t.Errorf("Detail 应为 预付 · 按量付费，得到 %q", entry.Detail)
+	}
+	if entry.UsedPercent != nil {
+		t.Errorf("余额型条目不应带 UsedPercent，得到 %v", *entry.UsedPercent)
+	}
+}
+
+func TestParseOpenCodeZenFallsBackToBalance(t *testing.T) {
+	body := []byte(`{"billingMode":"prepaid","mode":"pay-as-you-go","balanceMicroCents":"250000000","creditLimitMicroCents":"500000000","availableMicroCents":""}`)
+	entries, errParse := ParseOpenCodeZen(body)
+	if errParse != nil {
+		t.Fatalf("ParseOpenCodeZen 失败: %v", errParse)
+	}
+	if entries[0].Remaining != "$2.5" {
+		t.Errorf("可用余额缺失时应回退 balanceMicroCents，得到 %q", entries[0].Remaining)
+	}
+	if want := "预付 · 按量付费 · 信用额度 $5"; entries[0].Detail != want {
+		t.Errorf("Detail 应为 %q，得到 %q", want, entries[0].Detail)
+	}
+}
+
+func TestParseOpenCodeZenInvalid(t *testing.T) {
+	if _, errParse := ParseOpenCodeZen([]byte(`{"billingMode":"prepaid"}`)); errParse == nil {
+		t.Fatal("缺少余额字段应返回错误")
+	}
+	if _, errParse := ParseOpenCodeZen([]byte(`{"availableMicroCents":"abc"}`)); errParse == nil {
+		t.Fatal("非法金额应返回错误")
+	}
+	if _, errParse := ParseOpenCodeZen([]byte(`not-json`)); errParse == nil {
+		t.Fatal("非法 JSON 应返回错误")
+	}
+}
+
+func TestFormatUSDMicroCents(t *testing.T) {
+	cases := []struct {
+		in, want string
+	}{
+		{"0", "$0"},
+		{"100000000", "$1"},
+		{"123456789", "$1.23456789"},
+		{"1500000", "$0.015"},
+		{"-2500000", "-$0.025"},
+	}
+	for _, c := range cases {
+		got, errFormat := formatUSDMicroCents(c.in)
+		if errFormat != nil {
+			t.Fatalf("formatUSDMicroCents(%q) 失败: %v", c.in, errFormat)
+		}
+		if got != c.want {
+			t.Errorf("formatUSDMicroCents(%q) = %q，期望 %q", c.in, got, c.want)
+		}
+	}
+}
+
 func TestQueryMissingKey(t *testing.T) {
 	if _, errQuery := QueryGLM(fakeHostClient{}, "https://example.com", "", time.Second); errQuery == nil {
 		t.Fatal("缺 glm_api_key 应返回错误")
@@ -217,6 +291,23 @@ func TestQueryMissingKey(t *testing.T) {
 	}
 	if _, errQuery := QueryOpenCode(fakeHostClient{}, "https://example.com", "", time.Second); errQuery == nil {
 		t.Fatal("缺 opencode_api_key 应返回错误")
+	}
+	if _, errQuery := QueryOpenCodeZen(fakeHostClient{}, "https://example.com", "", time.Second); errQuery == nil {
+		t.Fatal("缺 opencode_api_key 应返回错误")
+	}
+}
+
+func TestQueryOpenCodeZenPassesAuthorization(t *testing.T) {
+	var captured map[string][]string
+	client := stubClient{onDo: func(url string, headers map[string][]string) ([]byte, error) {
+		captured = headers
+		return []byte(`{"billingMode":"prepaid","mode":"pay-as-you-go","balanceMicroCents":"100000000","availableMicroCents":"100000000"}`), nil
+	}}
+	if _, errQuery := QueryOpenCodeZen(client, "https://example.com", "test-key", time.Second); errQuery != nil {
+		t.Fatalf("QueryOpenCodeZen 失败: %v", errQuery)
+	}
+	if got := captured["Authorization"][0]; got != "Bearer test-key" {
+		t.Errorf("OpenCode Zen 认证头应为 Bearer 前缀，得到 %q", got)
 	}
 }
 
