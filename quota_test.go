@@ -14,6 +14,22 @@ type scriptedClient struct {
 	delay time.Duration
 }
 
+func (s scriptedClient) DoHTTPRequest(method, url string, headers map[string][]string, body []byte, timeout time.Duration) ([]byte, error) {
+	return s.DoHTTP(url, headers, timeout)
+}
+
+// DoHTTPWithHeaders 模拟 Trae 控制台登录：返回 Set-Cookie 会话。
+func (s scriptedClient) DoHTTPWithHeaders(method, url string, headers map[string][]string, body []byte, timeout time.Duration) ([]byte, map[string][]string, error) {
+	if strings.Contains(url, "account/login") {
+		time.Sleep(s.delay)
+		return []byte(`{"code":0}`), map[string][]string{
+			"Set-Cookie": {"X-Cloudide-Tob-Session=quota-test-token; Path=/; HttpOnly"},
+		}, nil
+	}
+	response, errDo := s.DoHTTP(url, headers, timeout)
+	return response, nil, errDo
+}
+
 func (s scriptedClient) DoHTTP(url string, headers map[string][]string, timeout time.Duration) ([]byte, error) {
 	time.Sleep(s.delay)
 	switch {
@@ -23,6 +39,12 @@ func (s scriptedClient) DoHTTP(url string, headers map[string][]string, timeout 
 		return []byte(`{"is_available":true,"balance_infos":[{"currency":"CNY","total_balance":"1.00"}]}`), nil
 	case strings.Contains(url, "billing/status"):
 		return []byte(`{"billingMode":"prepaid","mode":"pay-as-you-go","balanceMicroCents":"999966720","creditLimitMicroCents":null,"availableMicroCents":"999966720"}`), nil
+	case strings.Contains(url, "get_personal_core_data"):
+		return []byte(`{"code":0,"Data":{"ChatStartTime":1793000000,"ChatEndTime":1795592000,"ResetTime":1795592000000}}`), nil
+	case strings.Contains(url, "get_personal_quota"):
+		return []byte(`{"code":0,"user_model_quota":{"custom_model_quota_list":[{"config_name":"glm-5.1","display_name":"GLM-5.1","token_quota":5}]}}`), nil
+	case strings.Contains(url, "get_user_model_usage"):
+		return []byte(`{"code":0,"enterprise_model_usages":[{"model_name":"glm-5.1","config_source":2,"token_used":12500}]}`), nil
 	case strings.Contains(url, "opencode.ai"):
 		return []byte(`{"usage":{"rolling":{"status":"ok","percent":1,"resetsAt":"2026-10-31T00:00:00.000Z"},"weekly":{"status":"ok","percent":2,"resetsAt":"2026-11-01T00:00:00.000Z"},"monthly":{"status":"ok","percent":3,"resetsAt":"2026-11-02T00:00:00.000Z"}}}`), nil
 	default:
@@ -93,6 +115,24 @@ func TestRunQuotaQueriesOpenCodePartialFailure(t *testing.T) {
 	}
 	if _, ok := report.Errors["opencode-go"]; ok {
 		t.Errorf("Go 用量不应受影响: %v", report.Errors)
+	}
+}
+
+func TestRunQuotaQueriesTrae(t *testing.T) {
+	cfg := config.Config{TraeConsoleEmail: "quota-test@example.com", TraeConsolePassword: "secret"}
+	report := runQuotaQueries(scriptedClient{}, cfg, 5*time.Second)
+	if len(report.Errors) != 0 {
+		t.Fatalf("不应有查询错误: %v", report.Errors)
+	}
+	if len(report.Entries) != 1 {
+		t.Fatalf("期望 1 条 Trae 额度，得到 %d", len(report.Entries))
+	}
+	entry := report.Entries[0]
+	if entry.Provider != "trae" || entry.Remaining != "75%" {
+		t.Errorf("Trae 条目不符: %+v", entry)
+	}
+	if entry.ResetAtMS != 1795592000000 {
+		t.Errorf("重置时间应为 1795592000000，得到 %d", entry.ResetAtMS)
 	}
 }
 

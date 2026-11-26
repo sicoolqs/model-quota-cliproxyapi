@@ -31,7 +31,10 @@
 | **DeepSeek** | 账户总余额、币种、可用状态 | `https://api.deepseek.com/user/balance` |
 | **OpenCode Go** | 滚动 (5 小时)/每周/每月额度比例与重置时间 | `https://opencode.ai/zen/go/v1/usage` |
 | **OpenCode Zen** | 账户可用余额（MicroCents 换算美元）、计费模式与信用额度 | `https://opencode.ai/console/api/billing/status` |
+| **Trae Enterprise** | 企业模型当前周期额度（已用/限额 tokens、百分比与重置时间） | `https://console.enterprise.trae.cn`（控制台接口，邮箱/密码自动登录） |
 | *更多供应商* | *架构高度模块化，持续拓展中* | *统一接口抽象* |
+
+> Trae Enterprise 仅展示在役企业模型：控制台对停用/历史轮换模型返回 1 个单位（10,000 tokens）的占位额度，插件会自动过滤；模型名使用 `config_name`，与 trae-cliproxyapi 已发布清单一致。
 
 ### 🚀 安装与使用
 
@@ -96,7 +99,21 @@
          glm_api_key: "你的智谱API密钥"
          deepseek_api_key: "你的DeepSeek密钥"
          opencode_api_key: "你的OpenCode Zen密钥"   # 同时用于 Go 套餐用量与 Zen 账户余额
+         # Trae 企业版：插件用邮箱/密码自动登录控制台并缓存会话 Cookie，失效时自动重登
+         trae_console_email: "you@example.com"
+         trae_console_password: "你的控制台密码"   # 支持 enc:v1: 密文
+         # trae_base_url: "https://console.enterprise.trae.cn"   # 默认值，可省略
    ```
+
+   `trae_console_password` 支持 `enc:v1:` 密文（AES-256-GCM），密钥由环境变量 `CPA_PLUGIN_SECRET_KEY` 注入。生成密文：
+
+   ```bash
+   export CPA_PLUGIN_SECRET_KEY='一段足够长的随机密钥'
+   printf '%s' '你的控制台密码' | go run ./cmd/secretbox encrypt
+   # 输出 enc:v1:...，替换 YAML 中的明文密码
+   ```
+
+   部署时需要把同一密钥注入 CPA 进程环境（如 `docker-compose.yml` 的 `environment`）；密钥缺失或错误时，Trae 查询会明确报解密失败。
 
 ---
 
@@ -106,7 +123,7 @@
 
 **Model Quota (`model-quota`)** is an official-compliant native dynamic library plugin for [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) and [EasyCLIProxyAPI](https://github.com/router-for-me/EasyCLIProxyAPI).
 
-It provides an intuitive, consolidated dashboard to monitor your AI provider accounts, including GLM Coding Plan quotas, 5-hour/weekly usage progress, reset countdowns, DeepSeek balances, OpenCode Go plan usage, and OpenCode Zen account balance.
+It provides an intuitive, consolidated dashboard to monitor your AI provider accounts, including GLM Coding Plan quotas, 5-hour/weekly usage progress, reset countdowns, DeepSeek balances, OpenCode Go plan usage, OpenCode Zen account balance, and Trae Enterprise model quotas.
 
 ### ✨ Features
 

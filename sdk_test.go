@@ -79,8 +79,8 @@ func TestRegistrationPayloadDecodesAsHostMetadata(t *testing.T) {
 	if registration.Metadata.Name == "" || registration.Metadata.Version == "" {
 		t.Errorf("metadata 解码缺失必要字段: %+v", registration.Metadata)
 	}
-	if got := len(registration.Metadata.ConfigFields); got != 5 {
-		t.Errorf("ConfigFields 应解码出 5 个字段，得到 %d", got)
+	if got := len(registration.Metadata.ConfigFields); got != 8 {
+		t.Errorf("ConfigFields 应解码出 8 个字段，得到 %d", got)
 	}
 	for _, field := range registration.Metadata.ConfigFields {
 		if field.Name == "" || field.Type == "" {

@@ -12,6 +12,16 @@ type HostClient interface {
 	// DoHTTP 通过宿主执行一次 HTTP GET，返回响应体字节。
 	// 上游返回非 2xx 时返回包含状态码的错误。
 	DoHTTP(url string, headers map[string][]string, timeout time.Duration) ([]byte, error)
+	// DoHTTPRequest 通过宿主执行一次指定方法、可携带请求体的 HTTP 请求。
+	// 上游返回非 2xx 时返回包含状态码的错误。
+	DoHTTPRequest(method, url string, headers map[string][]string, body []byte, timeout time.Duration) ([]byte, error)
+}
+
+// ResponseHeaderClient 是 HostClient 的扩展：额外返回响应头。
+// Trae 控制台登录需要读取 Set-Cookie 中的会话 Cookie。
+type ResponseHeaderClient interface {
+	HostClient
+	DoHTTPWithHeaders(method, url string, headers map[string][]string, body []byte, timeout time.Duration) ([]byte, map[string][]string, error)
 }
 
 // GLMAuthorizationHeader 返回智谱用量接口的认证头值。

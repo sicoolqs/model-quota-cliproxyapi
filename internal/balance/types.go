@@ -2,6 +2,12 @@
 // 查询结果统一为 Report：每个供应商产生一组 Entry，页面按 Entry 渲染。
 package balance
 
+import (
+	"fmt"
+	"strconv"
+	"strings"
+)
+
 // Entry 是一条归一化的额度/余额记录。
 type Entry struct {
 	// Provider 是供应商标识：glm、deepseek、opencode-go 或 opencode-zen。
@@ -79,6 +85,88 @@ type OpenCodeBillingResponse struct {
 	BalanceMicroCents     string `json:"balanceMicroCents"`
 	CreditLimitMicroCents string `json:"creditLimitMicroCents"`
 	AvailableMicroCents   string `json:"availableMicroCents"`
+}
+
+// TraeCoreResponse 对应 Trae 企业控制台 get_personal_core_data 的返回结构。
+// 时间字段为秒或毫秒时间戳，ResetTime 是当前配额周期的重置时间。
+type TraeCoreResponse struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+	Data    struct {
+		ResetTime     int64 `json:"ResetTime"`
+		ChatStartTime int64 `json:"ChatStartTime"`
+		ChatEndTime   int64 `json:"ChatEndTime"`
+	} `json:"Data"`
+}
+
+// TraeQuotaResponse 对应 get_personal_quota 的返回结构。
+// custom_model_quota_list 中 token_quota 的单位为 10,000 tokens。
+type TraeQuotaResponse struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+	UserModelQuota struct {
+		HasUserQuota         bool             `json:"has_user_quota"`
+		CustomModelQuotaList []TraeModelQuota `json:"custom_model_quota_list"`
+	} `json:"user_model_quota"`
+}
+
+// TraeModelQuota 是一个企业模型的周期额度。
+type TraeModelQuota struct {
+	ConfigName        string    `json:"config_name"`
+	DisplayName       string    `json:"display_name"`
+	TokenQuota        traeCount `json:"token_quota"`
+	PerUserTokenQuota traeCount `json:"per_user_token_quota"`
+	TotalTokenQuota   traeCount `json:"total_token_quota"`
+}
+
+// TraeUsageResponse 对应 get_user_model_usage 的返回结构。
+// 管理员视角返回 enterprise_model_usages；成员账号只返回 user_usage_list 明细。
+type TraeUsageResponse struct {
+	Code                  int             `json:"code"`
+	Message               string          `json:"message"`
+	EnterpriseModelUsages []TraeModelUsage `json:"enterprise_model_usages"`
+	UserUsageList         []TraeUserUsage  `json:"user_usage_list"`
+}
+
+// TraeUserUsage 是一个成员在当前周期的模型用量明细。
+type TraeUserUsage struct {
+	UserID string           `json:"user_id"`
+	Models []TraeModelUsage `json:"model_usage_detail_list"`
+}
+
+// TraeModelUsage 是一个模型在当前周期内的已用 token。
+type TraeModelUsage struct {
+	ModelName       string    `json:"model_name"`
+	ConfigName      string    `json:"config_name"`
+	DisplayName     string    `json:"display_name"`
+	ConfigSource    int       `json:"config_source"`
+	TokenUsed       traeCount `json:"token_used"`
+	TotalTokens     traeCount `json:"total_token_usage"`
+	InputTokenUsed  traeCount `json:"input_token_used"`
+	OutputTokenUsed traeCount `json:"output_token_used"`
+	InputTokenUsage traeCount `json:"input_token_usage"`
+	OutputTokenUsage traeCount `json:"output_token_usage"`
+}
+
+// traeCount 兼容数字与数字字符串形式的计数/额度字段。
+type traeCount uint64
+
+func (c *traeCount) UnmarshalJSON(raw []byte) error {
+	value := strings.Trim(strings.TrimSpace(string(raw)), `"`)
+	if value == "" || value == "null" {
+		*c = 0
+		return nil
+	}
+	if parsed, err := strconv.ParseUint(value, 10, 64); err == nil {
+		*c = traeCount(parsed)
+		return nil
+	}
+	parsed, err := strconv.ParseFloat(value, 64)
+	if err != nil || parsed < 0 {
+		return fmt.Errorf("invalid trae count")
+	}
+	*c = traeCount(parsed)
+	return nil
 }
 
 // DeepSeekBalanceResponse 对应 DeepSeek /user/balance 的返回结构。

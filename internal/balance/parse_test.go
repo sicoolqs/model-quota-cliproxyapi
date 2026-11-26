@@ -17,6 +17,10 @@ func (f fakeHostClient) DoHTTP(url string, headers map[string][]string, timeout 
 	return f.body, nil
 }
 
+func (f fakeHostClient) DoHTTPRequest(method, url string, headers map[string][]string, body []byte, timeout time.Duration) ([]byte, error) {
+	return f.DoHTTP(url, headers, timeout)
+}
+
 func TestParseGLM(t *testing.T) {
 	body := []byte(`{
 		"code": 200,
@@ -344,5 +348,9 @@ type stubClient struct {
 }
 
 func (s stubClient) DoHTTP(url string, headers map[string][]string, timeout time.Duration) ([]byte, error) {
+	return s.onDo(url, headers)
+}
+
+func (s stubClient) DoHTTPRequest(method, url string, headers map[string][]string, body []byte, timeout time.Duration) ([]byte, error) {
 	return s.onDo(url, headers)
 }

@@ -15,11 +15,13 @@ import (
 )
 
 // hostHTTPRequest 是 host.http.do 的请求体。Headers 值为数组以匹配 http.Header。
+// Body 为原始请求字节（JSON 中经 base64 编码）。
 // OperationID 由 host.http.operation_open 申请，用于超时后经 host.http.cancel 中止在途请求。
 type hostHTTPRequest struct {
 	Method      string              `json:"method"`
 	URL         string              `json:"url"`
 	Headers     map[string][]string `json:"headers,omitempty"`
+	Body        []byte              `json:"body,omitempty"`
 	OperationID string              `json:"operation_id,omitempty"`
 }
 
@@ -52,67 +54,75 @@ type hostHTTPResponse struct {
 // 宿主不支持 operation_open（旧版本）时退化为不可取消的普通请求。
 // 返回的 body 已解码；非 2xx 状态返回携带状态码的错误，由上层归类。
 func hostHTTPDo(callHost func(string, []byte) ([]byte, error), request hostHTTPRequest, timeout time.Duration) ([]byte, error) {
+	body, _, errDo := hostHTTPDoWithHeaders(callHost, request, timeout)
+	return body, errDo
+}
+
+// hostHTTPDoWithHeaders 与 hostHTTPDo 相同，但额外返回上游响应头
+// （Trae 控制台登录需要从 Set-Cookie 提取会话 Cookie）。
+func hostHTTPDoWithHeaders(callHost func(string, []byte) ([]byte, error), request hostHTTPRequest, timeout time.Duration) ([]byte, map[string][]string, error) {
 	operationID := openHostHTTPOperation(callHost)
 	if operationID != "" {
 		request.OperationID = operationID
 	}
 	type httpResult struct {
-		body []byte
-		err  error
+		body    []byte
+		headers map[string][]string
+		err     error
 	}
 	resultCh := make(chan httpResult, 1)
 	go func() {
-		body, errSend := sendHostHTTP(callHost, request)
-		resultCh <- httpResult{body: body, err: errSend}
+		body, headers, errSend := sendHostHTTP(callHost, request)
+		resultCh <- httpResult{body: body, headers: headers, err: errSend}
 	}()
 	if timeout <= 0 {
 		result := <-resultCh
-		return result.body, result.err
+		return result.body, result.headers, result.err
 	}
 	timer := time.NewTimer(timeout)
 	defer timer.Stop()
 	select {
 	case result := <-resultCh:
-		return result.body, result.err
+		return result.body, result.headers, result.err
 	case <-timer.C:
 		// 中止在途请求（若宿主尚未认领该操作，取消后请求也会被拒绝）。
 		cancelHostHTTPOperation(callHost, operationID)
-		return nil, fmt.Errorf("上游请求超时（%s）", timeout)
+		return nil, nil, fmt.Errorf("上游请求超时（%s）", timeout)
 	}
 }
 
 // sendHostHTTP 发送 host.http.do 请求并解析信封与响应。
-func sendHostHTTP(callHost func(string, []byte) ([]byte, error), request hostHTTPRequest) ([]byte, error) {
+func sendHostHTTP(callHost func(string, []byte) ([]byte, error), request hostHTTPRequest) ([]byte, map[string][]string, error) {
 	requestBytes, errMarshal := json.Marshal(request)
 	if errMarshal != nil {
-		return nil, fmt.Errorf("序列化 host.http.do 请求失败: %w", errMarshal)
+		return nil, nil, fmt.Errorf("序列化 host.http.do 请求失败: %w", errMarshal)
 	}
 	resultBytes, errCall := callHost(pluginabi.MethodHostHTTPDo, requestBytes)
 	if errCall != nil {
-		return nil, fmt.Errorf("宿主 HTTP 回调失败: %w", errCall)
+		return nil, nil, fmt.Errorf("宿主 HTTP 回调失败: %w", errCall)
 	}
 	var envelope pluginabi.Envelope
 	if errUnmarshal := json.Unmarshal(resultBytes, &envelope); errUnmarshal != nil {
-		return nil, fmt.Errorf("解析宿主回调信封失败: %w", errUnmarshal)
+		return nil, nil, fmt.Errorf("解析宿主回调信封失败: %w", errUnmarshal)
 	}
 	if !envelope.OK || envelope.Error != nil {
 		message := "宿主 HTTP 回调出错"
 		if envelope.Error != nil {
 			message = fmt.Sprintf("%s: %s", envelope.Error.Code, envelope.Error.Message)
 		}
-		return nil, fmt.Errorf("%s", message)
+		return nil, nil, fmt.Errorf("%s", message)
 	}
 	var response hostHTTPResponse
 	if errUnmarshal := json.Unmarshal(envelope.Result, &response); errUnmarshal != nil {
-		return nil, fmt.Errorf("解析宿主 HTTP 响应失败: %w", errUnmarshal)
+		return nil, nil, fmt.Errorf("解析宿主 HTTP 响应失败: %w", errUnmarshal)
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return nil, &balance.UpstreamError{
+		return nil, nil, &balance.UpstreamError{
 			StatusCode: response.StatusCode,
 			Message:    fmt.Sprintf("上游返回 HTTP %d: %s", response.StatusCode, truncate(string(response.Body), 200)),
 		}
 	}
-	return response.Body, nil
+	return response.Body, response.Headers, nil
 }
 
 // openHostHTTPOperation 申请一个可取消的操作 ID。

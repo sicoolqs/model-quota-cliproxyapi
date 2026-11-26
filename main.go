@@ -1,7 +1,7 @@
 // model-quota 是 CLIProxyAPI 的原生动态库插件：
-// 实时查询智谱 GLM Coding Plan 用量、DeepSeek 账户余额与 OpenCode Zen（Go 套餐
-// 用量与账户余额），并通过插件自带 Management API 资源页面展示。请求统一经
-// host.http.do 宿主回调发出。
+// 实时查询智谱 GLM Coding Plan 用量、DeepSeek 账户余额、OpenCode Zen（Go 套餐
+// 用量与账户余额）与 Trae 企业模型额度，并通过插件自带 Management API 资源页面
+// 展示。请求统一经 host.http.do 宿主回调发出。
 package main
 
 /*
@@ -79,7 +79,7 @@ var resourceFS embed.FS
 
 const (
 	pluginID      = "model-quota"
-	pluginVersion = "0.4.4"
+	pluginVersion = "0.5.1"
 	// panelPath 作为静态资源路由注册 (/v0/resource/plugins/model-quota/panel)：仅提供无状态静态 UI。
 	// queryPath 作为受保护的管理路由注册 (/v0/management/plugins/model-quota/query)：强制要求管理密钥鉴权。
 	queryPath = "/plugins/model-quota/query"
@@ -209,7 +209,7 @@ func registrationPayload() map[string]any {
 			"Author":           "ZRZ-0805",
 			"GitHubRepository": "https://github.com/ZRZ-0805/cpa-plugin-model-quota",
 			"Logo":             "https://raw.githubusercontent.com/ZRZ-0805/cpa-plugin-model-quota/main/logo.svg",
-			"Description":      "实时查询智谱 GLM Coding Plan 用量、DeepSeek 账户余额、OpenCode Zen Go 套餐用量与 Zen 账户余额，支持同供应商聚合展示、重置倒计时与官方 LOGO。 / Real-time quota and balance tracking for GLM Coding Plan, DeepSeek and OpenCode Zen.",
+			"Description":      "实时查询智谱 GLM Coding Plan 用量、DeepSeek 账户余额、OpenCode Zen Go 套餐用量与账户余额、Trae 企业模型额度，支持同供应商聚合展示、重置倒计时与官方 LOGO。 / Real-time quota and balance tracking for GLM Coding Plan, DeepSeek, OpenCode Zen and Trae Enterprise.",
 			"ConfigFields": []map[string]any{
 				{
 					"Name":        "glm_api_key",
@@ -232,6 +232,22 @@ func registrationPayload() map[string]any {
 					"Name":        "opencode_api_key",
 					"Type":        "string",
 					"Description": "OpenCode Zen API Key（Go 套餐用量与账户余额共用）",
+				},
+				{
+					"Name":        "trae_console_email",
+					"Type":        "string",
+					"Description": "Trae 企业控制台登录邮箱",
+				},
+				{
+					"Name":        "trae_console_password",
+					"Type":        "string",
+					"Description": "Trae 企业控制台登录密码（支持 enc:v1: 密文，密钥由环境变量 CPA_PLUGIN_SECRET_KEY 提供）",
+				},
+				{
+					"Name":        "trae_base_url",
+					"Type":        "string",
+					"Default":     "https://console.enterprise.trae.cn",
+					"Description": "Trae 企业控制台地址",
 				},
 				{
 					"Name":        "timeout_seconds",
@@ -303,16 +319,16 @@ type providerResult struct {
 }
 
 // runQuotaQueries 并行查询全部已配置的供应商并聚合为 Report。
-// 四组查询互相独立，并行执行使单项上游延迟不互相叠加；
-// 条目按 glm → deepseek → opencode-go → opencode-zen 固定顺序排列。
+// 各供应商互相独立，并行执行使单项上游延迟不互相叠加；
+// 条目按 glm → deepseek → opencode-go → opencode-zen → trae 固定顺序排列。
 func runQuotaQueries(client balance.HostClient, cfg config.Config, timeout time.Duration) balance.Report {
 	report := balance.Report{Entries: []balance.Entry{}, Errors: map[string]string{}}
-	if cfg.GLMAPIKey == "" && cfg.DeepSeekAPIKey == "" && cfg.OpenCodeAPIKey == "" {
-		report.Errors["config"] = "尚未配置 API Key：请在管理控制台的「插件」->「配置」中填写 glm_api_key、deepseek_api_key 或 opencode_api_key / Please configure API keys in plugin settings."
+	if cfg.GLMAPIKey == "" && cfg.DeepSeekAPIKey == "" && cfg.OpenCodeAPIKey == "" && cfg.TraeConsoleEmail == "" && cfg.TraeConsolePassword == "" {
+		report.Errors["config"] = "尚未配置凭据：请在管理控制台的「插件」->「配置」中填写 glm_api_key、deepseek_api_key、opencode_api_key 或 trae_console_email/trae_console_password / Please configure credentials in plugin settings."
 		report.FetchedAtMS = time.Now().UnixMilli()
 		return report
 	}
-	var glmRes, deepseekRes, opencodeRes, opencodeZenRes providerResult
+	var glmRes, deepseekRes, opencodeRes, opencodeZenRes, traeRes providerResult
 	var wg sync.WaitGroup
 	if cfg.GLMAPIKey != "" {
 		wg.Add(1)
@@ -343,10 +359,23 @@ func runQuotaQueries(client balance.HostClient, cfg config.Config, timeout time.
 			opencodeZenRes = providerResult{key: "opencode-zen", entries: entries, err: errQuery}
 		}()
 	}
+	if cfg.TraeConsoleEmail != "" || cfg.TraeConsolePassword != "" {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			password, errResolve := cfg.ResolveTraeConsolePassword()
+			if errResolve != nil {
+				traeRes = providerResult{key: "trae", err: errResolve}
+				return
+			}
+			entries, errQuery := balance.QueryTrae(client, cfg.TraeEndpoint(), cfg.TraeConsoleEmail, password, timeout)
+			traeRes = providerResult{key: "trae", entries: entries, err: errQuery}
+		}()
+	}
 	wg.Wait()
 	// 时间戳在全部查询完成后取值，面板的「更新于」反映实际完成时刻。
 	report.FetchedAtMS = time.Now().UnixMilli()
-	for _, res := range []providerResult{glmRes, deepseekRes, opencodeRes, opencodeZenRes} {
+	for _, res := range []providerResult{glmRes, deepseekRes, opencodeRes, opencodeZenRes, traeRes} {
 		if res.key == "" {
 			continue // 该供应商未配置 API Key
 		}

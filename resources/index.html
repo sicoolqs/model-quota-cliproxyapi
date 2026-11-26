@@ -206,8 +206,11 @@
   }
   /* OpenCode Go 官方 LOGO 的近黑色框架在深色主题下反色，保持可见性 */
   .provider-logo-box svg .oc-frame { fill: #211e1e; }
+  /* Trae 字标为黑色位图，深色主题下反色以保持可见性 */
+  .provider-logo-box img.trae-logo { width: 30px; height: auto; display: block; }
   @media (prefers-color-scheme: dark) {
     .provider-logo-box svg .oc-frame { fill: #edf0f5; }
+    .provider-logo-box img.trae-logo { filter: invert(1); }
   }
   .provider-names {
     display: flex;
@@ -416,7 +419,9 @@ const ICONS = {
 <defs>
 <clipPath id="clip0_opencode_go"><rect width="32" height="40" fill="white"/></clipPath>
 </defs>
-</svg>`
+</svg>`,
+
+  trae: `<img class="trae-logo" alt="TRAE" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAARcAAABACAYAAAAwLzMvAAAWtElEQVR42u2de7RtVV3HP3Otfc7lpgQiaYoQgoaSDPBtYSqllwwcvlFSCK9IJI+Ey0UsbeBrIJqIUKJ5U1IwzYxxK6TIR/jIUYpZaeZFilK7+aCbYsq956w1+2POyZljOtdjPtbaax/uHmOOs/fZe60111xz/ubv8f19fwJ4GPBm4MHACiABASzpv9JpOO/Rv8P5LGl+Cd1q63qFc6xphfV7CVTWMcL5XWldo7YazjXsPpj3fwlcAPzQ+l8NHAFcrsentq4hrf5jvTf9MN8XwMzqO9Y9rTQcIxrGzb6X0uqj+e4O3b4L/DdwC7AD+CLw7865ZtZYTullnss+wBXALwC7nflhPztpjal7nncDr9Xf1SPfh7nmM4FLgA3AqjUPa/3ZnePCM1+lZ83h3L/9vXDmKHq+lJ4xqqx5WXrWle9atfMs7N8uAR8DLgL4hEeA3F3badbCMw/2w+vgvm4HPq0n+eOdSVZOTLiY/pyV6d6Pm8N9msV9APCNu+laeuMMuL+1w4vAwaNFkvY5TkZeR0acW7ScZ1VL3Ac5WoIAfsoan6Ln+PS9r9xag3Tem53lAODndLsIuBl4J/Be4AeOJjlvraUG7gm8TL+vAsbdHttKP9MLgY+PrKGZ3fw+wIEd60tkmNs5BWLq+Y12f1ihzQBXLWtrIb9NOdeQ18GjYhcNg3pnRF8Kpw11X23XLK1rVVqA7tHvHwm8Hfgs8ALHhJvnyzyDk7WgrxxVPaTN9D1tAp7gmLRjvWwzt+l5dc3VYoS1USR833TMStFh9/oakVI0RCsSCVoBDbZ5n53BZ7eXGf0IInJM+o6XaPmN8f0ILWhWgCOBa4A/tzS0eZpJtfZNnGVpXn3nhe9ltJ4LB9zxu55NEbEWRITmPoTfK2X8yyJDR0WLs6nPYHYJLwZYkH0FV5twkSOop0ONhdFsjDZzonbCHWlpC/PwtUjgJODoFnNItEx24Tmn0V6OtpynY2piIvM8kBMwXfsIm7JomEhygN1zLDU05nsZYO/mftixwjWHIDbazB7gMOAGS8AUc/C1LAPn97gPETAXjD9ti0cbGjsCNq/riszzV/QRgoUe+Nw7c+iCyTFosmMAZcRi7HucL1wfIxjbju8rwGPGfabNpEOA64EHjOyDMRr004FjtEAoIjYr6RkH43s5SQvOMe9L9hQyqXOHOWv8XpO0GGFnTllQuQatryrXhi2ZN+5j6EllNJhDgasdR+oYi3AJhTPCg9cImZuyQSvaoH0vY2ovMXNbzmEuyQEElywy7bRNIDvZwxTJufunLrK6I7Q75E4w5EIWPbWcJS1gfhE4byTzyPhFngw8JsDnIwPu1Vzj+SjQ6BQiY7GavkgUVLLH72WCuXTXRl4kYE1Cb0jO2bbsc091pFd/KEEgBhQwomWxV8ArgYNHWIjGybrVg/7MqqZr7eXlI2ovQ26UoiWymxqcyYKzKoCNeuBrp0krTu+2quH/bb/NsTDrjK2ymvk8G0AjkoHjVVvjXrX0u+m41D4X+vz7AWcPvBDtaM5x2tdSDnS90vK9HDUH30usoGl7/rJhTcqG31cBcy9kzdvfrRpBPgNu0ztUOYFoTpsEFZn7aJ/LOLX/NZM9Kh3szJiT2F2gMcLBhIVPAd4A7Mqwq7WN09aM/oY2c6lCRaS2AqeO8Fxkx9zoc9zU0jP6+O4AvjADXgxcigJR2V762oGQd6l80knec8OBhwMH9XSQ+gTLKvBlFKLYTVyTDsq2j11ppKxJJrsReL81CXPAoAtgJ/BVPakLT7Kdm8CJ06+Zc6/mGW2wIiElsD8qyrNknaMIvA/pjPf9gKcC77NwMTmFe4VKTDwuAl8jIu7NJAw+F3gdKrFzyKTGItGtIPTc2WU908rBKhUWAttNPiytz5WjRcsGM9y3KUlrnjUl7mJd4yYtU35kIIoG+zzWrjMT/LX6wnsck6SrrVrJdwf1QLz6sktTgEJf0Ndf6WFe2W23Pu5Nnofe5MQNGdvCetgzYF9UGPc1wHc6xrqr75U+tgY+0IBezrHwYC0xdCWTidvWan1fEnjrgJqBubeH6nlgmwttZq1v3j+5o59dsITSSQUZzb9p56LUDdKIlqhQiPQuE6MmtbPDyJ4RJ9lzoMoe8G0Z6UhsSmNv+9w0DsIaD3si3qEF4W8DjwY+qrWYOtLRaJ7bo4EfC0xs7ev/eJz2t4wF2pOWdnuK1symEjlqeh57OtZH23yRHh/N0P6ju+hACidjs2nn75tn1NahsmdolA7eDiL62ZZnJB2ulT65IaHmkYzoYxd/R1PC2AzF3fI04O8t0ym27wej0Ls5IzjmHrZagqbvRJYeDp3QnXcVuBdw5giRoz7atOzYROjBpSRbQHs5Qa1d57mLc6nooZ20cTaMERptSgkP6WdO/EwKFiBnH33HGfV7pn1Tm4HvtWR8d423iaAdnlG4GGfxI7UArBw7XnZopXY/ysiFYTbVl7JGOVIwDr5IJJjoROBWcq+B3ucpJpT3M9WXXDDYNZaA+RIKbRvrtDT3fmjGezET87wWs63PmN4BvC1yDhsn6IG6H3JgzJJMAFPOFnTdjJ6clpKEV8zJNk6FS8/mKBQFymGaKhgOzEz9+AjgOZG+FiOM/haVjLgjkujKaHObUaROQ2gvVUBO27ySG9etcAmZ9GVkMttQmIkpjrFPQ7gV+D+LxzfmtZy5b1tRofQ6YF4Ixwd2BYrI66qA5yEd6MIqiqVvM8PQMdj+zBQQ3V7hsk7NohzcKfM053ZpE2Le88RoCg8BnuFoCk0OT/f/RtP5DAqXVGiz72sdjuEusOZLUYjkaoSNS+4VLvPhWmlzQFUez/m8+i0XSKguNbC+h6jhqxl5ZX8Nxey/muDcfJuFtv1fFMu/iPCdFLofB1vaSzlApEgm5O+IvcJl+EGq5yzF5YJpLma874cKu9YBSXDua1cmX8tBKHyJjACFGU3nVuA6y6wRwLtQUbFZhIAxi/0sFJ4np/aSg96gaGltHMoh3Lddv286ZzmVib+UuHAX1eFVznnjeJRVo0h0hBWbMBRfTxSwZgGfCdy7Q2uRHQ7q39c+pNIKY/8H8B4ndUMERo4OB549gPaSyrRvNPaVluRi2ZGI2NW6ft90zoqJRDJEj3yWRffLTEWttcfyVxN2T4NJ2ZFIiVijIjKne5y4IgCEudMygSqHXf9KbdpsTEATn4vKo6oHpAMRAWV4JMpx/U2n3A2OFiEdtLawAiBu9QTpaHe1ZfYWTpqAW4jQTTu5EZXe4o2KzUbGXvRB5coOxO6ivVbmxDZfofKMjrUypYlAVe9MFC5GM9gM/KQej1kg1aipQbQN+Laltdh1cnYAH9TCNLSKgfG9PArlbP6Q7uPqBDaaYyY8t5+Equz5bueZTEa4rBsHVssinY0w1nbyGyhKx1dZpoOMzOq+2UL51pFay77AGZFgNSPkvquFi2iBy/8eqg5TkZiScN1I/j3R0yySHdSfMpOwk4HreRlV5tjbr9kcfAAygCN1ERG6wqO5rA6wC/pe+wFPBM5BZdOmJgQK4E8dp2yM1nIq8EA9FmWEkFtC1Vf6T98Oad3nZ1EJm8dHXMuc97HAU4C/arjWUPzOKX7ReQgXI/T3TMHnUk6UMjDnNYXHX/EUS3uoHN4Zm//GbrZg2u04KUtHUC+juFwORbHbP8BZcETmQM2AbwF/Zp0vRmvZqH0ZKVrLD7RPRfQANv4OKtNaJGwkW7RwkXOA/y8C6rzXcbMFMy/kAjltzUJ4uG5jvSon4hFLE1ECf4Li0YnZwY3W8mzgpyO1FuNr2Q58pUN7MsL0oyhHY6z2UqMIyp+IIj1K1V7Wa85cJ8hvNueFKAOjSnIBIz2rxAHxQnc9n+YTS9FpWOfekaEg+W9kYKu7MiBzvkZFMI6PLGBf63Xxci1cshFWt8x/MVJoW4wppOaF0I1ltJtC4qKPPa7tXgvLoWu3pYb/x7ZcTGNGa9kG/FPkzm1Mwk2oCExItEo6mshNKLi/6NEPY3beBHwuoe+V7vvjEutni0S/BnOo/pBNIBUTqtkSwkc6hZKcOQpMicyamowkQ7cX57I2QV6RgarhZRGpH+4zvjJwrhqt64oMWtdFDIOAz1WZM4SjRQ5Uqkesl8RFsU79PGJOfRaOOTFDoV9/BZWzE/PcjN/iSdp34SPe7qIhNcd8BvgLy38TQiv6QRSfTQgTn7TMwgo4AUXzWUVqL2UASHAMsrNYIjJ6MOVNWriIAIDYmH2uFwCRm8MUMvWiTwI+H5llbMP0f6vHOWTHLvnGiARHE327E7g8APktPdrLDFUcjoy+l6lshHLoay5S4uIUEbp9d5WhaEJFpjpHMxQtwzNQ5FKzyAiJ8bUciyoZUjVkZHc5ZEutddzQ09fiM2sEqnLBbZE8wkZ7eSoKJSsjUc6pc7+ycFJ2s+H+btWAmNZ0rqrluqINgT414SIy+RHG8Ae1la3tS4g8ZG3sPkKlQDmWP48Kvd6QAfZu+FHaTBnRUQFBoBzKuxPQtqUWmO9IyFszofDzI49fbak2KgISfpc9bcn6bsn53Naaftd0rqWG4zeiYAofbmICnE1QExATESw5AUdTSMq0TTzD8bIL5TB9A4rQO6XwmXH+PgR4ekOURXSMiTnm66xlOdcJIMxSn2cra7QTIsJ/9Bzg9aj8pRAnd90zObHNvHsTysE+c/xUtVU0z8Y3+eAILireBXG6ycO1A9gsLGG5Yo3N36AoMOYuXOoAVv2pEC/FmB6iYVH3xR8UGRGUlSeTFVSW7bXA76LKkBDoNG0zac5H8aLs8cwv2aEJGuFyFfA/Dqo5tm//BbwThVupI6o6VnqXvgB4SaAmJQN9jb7SIO9D1aNiwgBSOVXKBZ9tKiN2gan6ikLxOXXPhygDOXR2obAf21HI2286u3OdgQzqMODkSGyISTnYhaKutJnlJPDLKLTviicNQliRmdrBF5UowiyZUCmgBp4PXKKFcTEicdmPWzimqVFe1lNB6IoA0mvRgWqVU5XWzoIQKMqCrzg1oGtHRS2sxfCElh1eBIYTPwR8Efg7vfvt9Dhfq0zjUaNyiO7ZAbuXHr4Q+//Xam3DzuT+GS0UZ4kLIba0b6Xv69e1iVWMCPysLf9YvYgV6ecJ++8qW5pShGzIUHSXgDEp6e/XpkLf1ytRdbVXAnASTSCwHcDFnlKbVcZ8mcKqzHhaZIkO2wF7hQd/c65V6C2WyrJI2AzNPb4IuAzFYVIk1Fy6W7yKBUigEnPuWxVYqrMJ1LXUwYdq/CKv07v3kofLI3TBvwJFLWlMJNmS65TK6n86ivJhNbDUh61VXAvcYs3LGniQNklqLaxLy9zp24oMBFwViqLz7ADhVgdqmutKKO0tLZIPRt80AaoePKe1Q79wJvDPTkXCUOStUecvAx6jNaFiAG200n6B0yL9GjYvyNs9JtM5+vwVzbXEQ1qqKfxiLWT6mFm+IvEyMPengL2ay3qqvxLK8ZpzjATwfa2C/zChFIX5uxH4I+AnBihbarSWU4FDLN9AiAA2ZtSNwD86NJ2HoKoF+Gocje3EN1SY90VRafYB1fXFSMkWete9wmXBCKyH7J9IPN5A8W/WvoYyQTCbBXEYaxGYXNnTxh9yDxStgowcq8JJUBROjaN7ZSr3IQMJwbvKkNyjZ79CQJjrqqRrsWDaxNjlXHPkM5UJheS3AZda/pfY66+gQrmvT0jCa4L6n6L9IqsRz8c4nj+FInkqLD/XfbT2JjM8d0l4HluXsD69hxlY9ERou2aTWwxwr3AZAS8ytlSf505SWWn/2wMEjGyICq7ocz03shqAz9eyD4pWQXaU0Ojq3+UWf4vRDs5A4VNWyadp5YQhbEE5sPvUu24ze/poTKW10ZUJrfB8bgostJ2j8Lx3mygWyLkqJ8iaN6Svyd7VzkAV/lrynE90FDuT1g5boYqKPTSRvNtoGM8CjojQhqTlR/kX4HrLzFrVi/YlDekgMY3EpFHZUAL25AQndpfj17z2WImCtZNYGNpqz2df6zpH7XnvNjmbYD5RW9RGTrivQ0TJjNnwLeCFwEcicR62trE/ClL+8yjiaxFZdmRJ794yEnQorWJmdzrC6XkoZ+6eyLIoOXLHmmpoSSeSdTUqwVIk1hX3EWVJ4K0o8KPogCaIBkFlRyHtzz6TXzSkqwjHepAe31ttzdcvA5fOJpqwOJXQtczIAJ9qHn0KlW38Bw4CVkb4X45BhX1fGEEFaX5/IvCInhGiJqF5mxZ0buLb6da1yoGjc7Ijl6stcnSkFoR/2DCOdQbz67EL6nK571Ryi8RETSSZIYReZCRzehdwlPZz+BIDRU/7fQVVPOwfgDcH0iyYxXgO8YTQdt3n71kL05hbH9f3udtTgrRo0SoKD0Oab4Mwz2RDh2bUZ85uQaGw9zTkf8nENI7VBcSIlcCmKdYtkhNj/081g4rMDt6t2mdyfIOA6TOBDbXCJVrAfKynBmN+cywqB6pyNCgRkKD4bS0shYPUBZXBvM1BFNeW87AJbFY4wkg2UA6UVvH57Sjkr4wgjF/VQvBEVB5XnzEUgQKmSNyIc23oocKlnopw6UtDuIhZ0SKziVZpc+aTKO6UlYgFjpUS8F4UgvcbPfJlzPifZ2lAZUvOGC2cLe9BZWY3LchbRni2t2qh8AKPoBY9hLZNRH5dQ8g7BSEsEtjsRKRG1ifhuJefapHg//MKC0/JF2R27++g8m12JTg8Cy0c7q81iLJjjA2Y7xjgaR0RItGxq33fgvrLHnWYhmgm1+stEaF54Whyj0fhiFyqiRxzNuUcIvO5RI+w+13CaEzhsicjL4pYIIfu6gACpkRB5V/kRADaHrhowb9sQuUg9QkpX6jNiDpi7Ixw/ADw1Q5NqR64GUa1m0mrC236/5sRgn7MDXP0yhlTzC1qo2BY2DwLhmHr3w68xgHYycA8KSNgztXmgW8XN0LgCOCZzg4dUvjL0Ca8ZUK8PKBAfLF5V0Yo/SyKlDyGKGtIISPmtQmPuViLRPNJTLzOrgwsT5vLwXsxKjFx2REwMqKu81UoB2XlUe8lKlt7Hws1KwKzwwWqsP2XJkJ+ZNeX/kRC1QNzH2cvUOH5oRgEzOeymHgukZjwg5FzTrGwiZTPQDHNuQhe2TMb14SA90VxquxnCQMjBA5iLUO5jBiLwqr7PKUEPWGB1UjUXn4JeLhjCi9SGDlUO5GLyOciJ2IWFQF1i+a1axiKhuexFn2pA8dfWg7eo7RPZIMD9b8AxWNS9Sh2Lxu0rL8GPp1IuD0UzcX1KErQsgfJUxPH8zJr+B88DPtDlpJpS3vIKVT63sOoPpeyZaC7Wp1A+Zj6Wk7s94YRFoehtDzVgz4NaaZS4fGociNGMDxQn9sGuoWMgZmIl03UxDVkVdscmH3IGJrjngU82Jrzs4hnUSfMOd/Y+0jJhmy1Qw7P0Dy9mxM7vANFkjyWSm0E7x8n9vuCkfiKzfkvzjRBdqJKhKDV/dTzfSQTYfWQJvgBwNcy3Osmfd57A/82wmKeYrtmDBCdcf5dg8JInMAarLutmLW9m94OvEqr/2M6AgVryXkP84TFpTYlVqxKdLUFyPocCuI+hhlgTI9X636cYJWkEA2+mplHEzFjuw2V2FhoZ+fVwNH6N8vWzlQ52olLu1BoB+7WSPLusbSXAlUr6TRUnev9Lc1DeABtpZURLK158UnL9LsdBRd4tT6fTVUgPQC5wrNhCKtqhHCyx/Ggkl3YhvQ8n6Ijmx7n3mYNm6MPDV2iKnhu+X9wiYr2dLGvTwAAAABJRU5ErkJggg==">`
 };
 
 // Zen 账户余额与 Go 套餐同属 OpenCode，复用同一官方 LOGO
@@ -494,12 +499,12 @@ function render(report) {
 
     const title = document.createElement('div');
     title.className = 'provider-name';
-    title.textContent = provider === 'glm' ? '智谱 GLM' : (provider === 'deepseek' ? 'DeepSeek' : (provider === 'opencode-go' ? 'OpenCode Go' : (provider === 'opencode-zen' ? 'OpenCode Zen' : provider.toUpperCase())));
+    title.textContent = provider === 'glm' ? '智谱 GLM' : (provider === 'deepseek' ? 'DeepSeek' : (provider === 'opencode-go' ? 'OpenCode Go' : (provider === 'opencode-zen' ? 'OpenCode Zen' : (provider === 'trae' ? 'Trae Enterprise' : provider.toUpperCase()))));
     names.appendChild(title);
 
     const tagline = document.createElement('div');
     tagline.className = 'provider-tagline';
-    tagline.textContent = provider === 'glm' ? 'BigModel Coding Plan' : (provider === 'opencode-go' ? 'Zen Go Plan' : (provider === 'opencode-zen' ? 'Zen 账户余额' : '官方账户余额'));
+    tagline.textContent = provider === 'glm' ? 'BigModel Coding Plan' : (provider === 'opencode-go' ? 'Zen Go Plan' : (provider === 'opencode-zen' ? 'Zen 账户余额' : (provider === 'trae' ? '企业模型额度' : '官方账户余额')));
     names.appendChild(tagline);
 
     info.appendChild(names);
@@ -520,6 +525,9 @@ function render(report) {
       } else {
         badge.textContent = '正常可用';
       }
+    } else if (provider === 'trae') {
+      badge.className = 'status-badge plan';
+      badge.textContent = 'ENTERPRISE';
     } else {
       badge.textContent = '正常可用';
     }
@@ -610,7 +618,7 @@ function render(report) {
   }
 
   const errors = report.errors || {};
-  const errLines = Object.entries(errors).map(([p, m]) => (p === 'glm' ? '智谱 GLM' : (p === 'deepseek' ? 'DeepSeek' : (p === 'opencode-go' ? 'OpenCode Go' : (p === 'opencode-zen' ? 'OpenCode Zen' : p)))) + ': ' + m);
+  const errLines = Object.entries(errors).map(([p, m]) => (p === 'glm' ? '智谱 GLM' : (p === 'deepseek' ? 'DeepSeek' : (p === 'opencode-go' ? 'OpenCode Go' : (p === 'opencode-zen' ? 'OpenCode Zen' : (p === 'trae' ? 'Trae Enterprise' : p))))) + ': ' + m);
   if (errLines.length > 0) {
     $('error-message').style.display = 'block';
     $('error-message').textContent = errLines.join('\n');

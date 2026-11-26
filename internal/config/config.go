@@ -4,6 +4,10 @@
 package config
 
 import (
+	"fmt"
+	"strings"
+
+	"github.com/ZRZ-0805/cpa-plugin-model-quota/internal/secretbox"
 	"gopkg.in/yaml.v3"
 )
 
@@ -17,6 +21,12 @@ type Config struct {
 	DeepSeekAPIKey string `yaml:"deepseek_api_key"`
 	// OpenCodeAPIKey 是 OpenCode Zen 的 API Key（Go 套餐用量与账户余额共用）。
 	OpenCodeAPIKey string `yaml:"opencode_api_key"`
+	// TraeConsoleEmail / TraeConsolePassword 用于登录 Trae 企业控制台，
+	// 插件登录后缓存会话 Cookie 并查询额度，Cookie 失效时自动重登。
+	TraeConsoleEmail    string `yaml:"trae_console_email"`
+	TraeConsolePassword string `yaml:"trae_console_password"`
+	// TraeBaseURL 是 Trae 企业控制台地址，留空使用官方默认值。
+	TraeBaseURL string `yaml:"trae_base_url"`
 	// TimeoutSeconds 是单次上游查询的超时秒数，0 表示使用默认值。
 	TimeoutSeconds int `yaml:"timeout_seconds"`
 }
@@ -58,6 +68,39 @@ func (c Config) OpenCodeEndpoint() string {
 // OpenCodeZenEndpoint 返回 OpenCode Zen 账户余额查询接口地址。
 func (c Config) OpenCodeZenEndpoint() string {
 	return "https://opencode.ai/console/api/billing/status"
+}
+
+// DefaultTraeBaseURL 是 Trae 企业控制台的默认地址。
+const DefaultTraeBaseURL = "https://console.enterprise.trae.cn"
+
+// TraeEndpoint 返回 Trae 企业控制台地址。
+func (c Config) TraeEndpoint() string {
+	if trimmed := strings.TrimRight(strings.TrimSpace(c.TraeBaseURL), "/"); trimmed != "" {
+		return trimmed
+	}
+	return DefaultTraeBaseURL
+}
+
+// ResolveTraeConsolePassword 返回控制台登录密码。
+// 配置值支持 enc:v1: 密文，此时使用环境变量 CPA_PLUGIN_SECRET_KEY 解密；
+// 明文值原样返回，便于未启用加密的部署平滑迁移。
+func (c Config) ResolveTraeConsolePassword() (string, error) {
+	password := strings.TrimSpace(c.TraeConsolePassword)
+	if password == "" {
+		return "", fmt.Errorf("trae_console_password: 未配置控制台密码")
+	}
+	if !secretbox.IsEncrypted(password) {
+		return password, nil
+	}
+	key, err := secretbox.KeyFromEnv()
+	if err != nil {
+		return "", fmt.Errorf("trae_console_password: 加密值需要设置环境变量 %s", secretbox.EnvKey)
+	}
+	plaintext, err := secretbox.Decrypt(password, key)
+	if err != nil {
+		return "", fmt.Errorf("trae_console_password: 无法使用 %s 解密", secretbox.EnvKey)
+	}
+	return plaintext, nil
 }
 
 // Timeout 返回有效的查询超时秒数。

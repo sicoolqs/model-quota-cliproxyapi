@@ -1,6 +1,10 @@
 package config
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/ZRZ-0805/cpa-plugin-model-quota/internal/secretbox"
+)
 
 func TestParseEmpty(t *testing.T) {
 	parsed, errParse := Parse(nil)
@@ -30,11 +34,69 @@ func TestParseFields(t *testing.T) {
 	if parsed.OpenCodeZenEndpoint() != "https://opencode.ai/console/api/billing/status" {
 		t.Errorf("OpenCode Zen 端点不符: %s", parsed.OpenCodeZenEndpoint())
 	}
+	if parsed.TraeEndpoint() != DefaultTraeBaseURL {
+		t.Errorf("Trae 默认端点不符: %s", parsed.TraeEndpoint())
+	}
 	if parsed.GLMEndpoint() != "https://api.z.ai/api/monitor/usage/quota/limit" {
 		t.Errorf("国际版端点不符: %s", parsed.GLMEndpoint())
 	}
 	if parsed.Timeout() != 30 {
 		t.Errorf("超时应为 30，得到 %d", parsed.Timeout())
+	}
+}
+
+func TestParseTraeFields(t *testing.T) {
+	parsed, errParse := Parse([]byte(
+		"trae_console_email: user@example.com\ntrae_console_password: secret\ntrae_base_url: \"https://trae.example.com/\"\n"))
+	if errParse != nil {
+		t.Fatalf("解析失败: %v", errParse)
+	}
+	if parsed.TraeConsoleEmail != "user@example.com" || parsed.TraeConsolePassword != "secret" {
+		t.Errorf("Trae 凭据解析不符: %+v", parsed)
+	}
+	if parsed.TraeEndpoint() != "https://trae.example.com" {
+		t.Errorf("Trae 端点应去掉末尾斜杠，得到 %q", parsed.TraeEndpoint())
+	}
+}
+
+func TestResolveTraeConsolePasswordPlaintext(t *testing.T) {
+	cfg := Config{TraeConsolePassword: "secret"}
+	password, errResolve := cfg.ResolveTraeConsolePassword()
+	if errResolve != nil || password != "secret" {
+		t.Fatalf("明文密码应原样返回，得到 %q err=%v", password, errResolve)
+	}
+}
+
+func TestResolveTraeConsolePasswordEncrypted(t *testing.T) {
+	t.Setenv(secretbox.EnvKey, "test-env-key")
+	encrypted, errEncrypt := secretbox.Encrypt("console-password", "test-env-key")
+	if errEncrypt != nil {
+		t.Fatalf("encrypt: %v", errEncrypt)
+	}
+	cfg := Config{TraeConsolePassword: encrypted}
+	password, errResolve := cfg.ResolveTraeConsolePassword()
+	if errResolve != nil || password != "console-password" {
+		t.Fatalf("密文应解密为原密码，得到 %q err=%v", password, errResolve)
+	}
+}
+
+func TestResolveTraeConsolePasswordEncryptedWithoutKey(t *testing.T) {
+	t.Setenv(secretbox.EnvKey, "")
+	cfg := Config{TraeConsolePassword: secretbox.Prefix + "invalid"}
+	if _, errResolve := cfg.ResolveTraeConsolePassword(); errResolve == nil {
+		t.Fatal("缺少环境变量时解密应失败")
+	}
+}
+
+func TestResolveTraeConsolePasswordWrongKey(t *testing.T) {
+	encrypted, errEncrypt := secretbox.Encrypt("console-password", "key-a")
+	if errEncrypt != nil {
+		t.Fatalf("encrypt: %v", errEncrypt)
+	}
+	t.Setenv(secretbox.EnvKey, "key-b")
+	cfg := Config{TraeConsolePassword: encrypted}
+	if _, errResolve := cfg.ResolveTraeConsolePassword(); errResolve == nil {
+		t.Fatal("错误密钥解密应失败")
 	}
 }
 
