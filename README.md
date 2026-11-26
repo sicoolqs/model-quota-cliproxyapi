@@ -19,6 +19,8 @@
 - 📊 **同供应商深度聚合**：智谱 GLM 的 5 小时额度、每周额度、月度 MCP 调用次数全部整合于同一张卡片，清晰直观。
 - ⏳ **精确重置倒计时**：清晰显示下次额度重置的具体日期时间以及相对倒计时（如 `重置于 10/18 23:30 (2小时45分后)`）。
 - 🎨 **官方矢量 LOGO 与原生适配**：内联智谱 GLM 彩色几何渐变 LOGO 与 DeepSeek 蓝鲸 LOGO，完全适配 EasyCLIProxyAPI 的浅色与深色主题。
+- 🏢 **Trae 企业模型额度**：邮箱/密码自动登录控制台并缓存会话，只展示在役企业模型的周期限额、已用比例、重置倒计时与成员用量。
+- 🔐 **配置密文支持**：`trae_console_password` 支持 `enc:v1:` AES-256-GCM 密文，密钥由环境变量 `CPA_PLUGIN_SECRET_KEY` 注入，配置文件中不落明文。
 - 🔑 **标准插件配置支持**：API Key 通过官方生命周期配置钩子（`plugins.configs.model-quota`）安全传入，可在客户端界面配置，也可在配置文件中按需指定。
 - 🛡️ **严格遵循 CPA 路由安全规范**：静态界面挂载于资源路由，动态额度查询通过受管理密钥鉴权的管理路由执行，安全可靠。
 - ⚡ **零额外依赖**：纯静态资源全嵌入，原生 C ABI 交互，通过内核宿主回调（`host.http.do`）发起网络查询，完美复用本地代理设置。
@@ -130,6 +132,8 @@ It provides an intuitive, consolidated dashboard to monitor your AI provider acc
 - 📊 **Consolidated Provider View**: All limits for the same provider (e.g. GLM 5-hour limit, weekly limit, MCP calls) are grouped into a single card.
 - ⏳ **Reset Time Countdowns**: Live countdowns indicating when your quota window will replenish (e.g. `Resets at 23:30 (in 2h 45m)`).
 - 🎨 **Official Vector Logos & Dark Mode**: Inline SVG graphics for GLM and DeepSeek, automatically adapting to light and dark themes.
+- 🏢 **Trae Enterprise Quotas**: Automatic console login with email/password and cached sessions; only active enterprise models are shown, with usage progress, reset countdowns and member usage.
+- 🔐 **Encrypted Secrets**: `trae_console_password` supports `enc:v1:` AES-256-GCM ciphertext keyed by `CPA_PLUGIN_SECRET_KEY`, so plugin config never stores the plaintext.
 - 🔑 **Standard Plugin Configuration**: Upstream API keys are configured securely via standard plugin configurations (`plugins.configs.model-quota`).
 - 🛡️ **CPA Architecture Compliant**: Strictly adheres to CPA route boundary specifications. Dynamic queries are secured under `/v0/management/...`, and UI assets are cleanly served as static resources.
 - ⚡ **Zero External Dependencies**: Embedded UI resources, native C ABI invocation, and requests issued securely through host callbacks (`host.http.do`).

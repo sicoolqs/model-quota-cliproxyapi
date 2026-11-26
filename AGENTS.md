@@ -104,6 +104,22 @@ CPA 仓库 `AGENTS.md` 声称 `/v0/management` 已废弃——那**仅针对内�
 - `plugin.quiesce` 已显式处理（返回空成功信封）；即使不处理，宿主对含 "unknown method" 的错误信封也仅记 Debug 日志（`host.go` 的 `quiesceUnsupported`）
 - `plugin.shutdown` 常量已加入 ABI（`MethodPluginShutdown`），但宿主（`v8.0.80` 复核）仍无任何调用点，仅调用原生 `cliproxyPluginShutdown` 符号；插件已返回空成功信封做前向兼容
 
+## 功能实现要点
+
+### 供应商查询
+- 全部供应商查询在 `runQuotaQueries` 内各自 goroutine 并行，条目顺序固定为 glm → deepseek → opencode-go → opencode-zen → trae。
+- OpenCode：`opencode_api_key` 同时查询 Go 套餐用量与 Zen 账户余额（MicroCents ÷ 1e8 = 美元）。
+- Trae Enterprise：`trae_console_email` + `trae_console_password` 登录 `POST /trae/gtm/tob/api/v1/account/login`，从 `Set-Cookie` 提取 `X-Cloudide-Tob-Session`，按 base URL + 邮箱缓存在进程内存；HTTP 401/403 或业务码 30010/30011/30017 时清除缓存并重登一次。
+- Trae 只展示在役企业模型：控制台对停用/历史轮换模型返回 1 个单位（10,000 tokens）的占位额度，插件跳过 `token_quota < 2` 的条目；卡片展示 `config_name`，与 trae-cliproxyapi 的已发布模型集合一致。成员账号的用量位于 `user_usage_list[].model_usage_detail_list`（仅 `config_source=2`），跨用户累加。
+
+### 配置密文
+- `trae_console_password` 支持 `enc:v1:` 密文：AES-256-GCM，密钥由环境变量 `CPA_PLUGIN_SECRET_KEY` 经 SHA-256 派生（`internal/secretbox`）；明文值仍兼容。
+- 生成密文：`printf '%s' 'password' | CPA_PLUGIN_SECRET_KEY='...' go run ./cmd/secretbox encrypt`。
+- 解密发生在查询时；缺密钥或密钥错误只影响 Trae 卡片的错误提示，不影响其余供应商。
+
+### 宿主 HTTP 桥
+- `host.http.do` 支持 `body` 请求体字段；Trae 登录需要读取响应头，`hostbridge.go` 的 `hostHTTPDoWithHeaders` 返回上游响应头，生产实现见 `hostclient.go` 的 `DoHTTPWithHeaders`。
+
 ### 部署前提：必须使用启用插件的 CPA 构建
 
 官方 `v8.0.80` Release 说明明确：
