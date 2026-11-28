@@ -77,7 +77,7 @@ git push origin main
 
 本插件基于 CLIProxyAPI v8 插件体系（最近合规审计：2026-11-27，基线 `v8.1.8` / `dbe641f`；历次审计：2026-11-21 `v8.0.80` / `f5c5681`、2026-11-18 `a5e8f69`/v8.0.77、2026-11-14 `1aaf56b`、2026-11-04 `01b24f1`、2026-11-02 `f7331b5`、2026-10-31 `dbb7062`、2026-10-19 `2422c6b` / v8.0.32）。适配新版 CPA 时按本清单重跑合规审计。
 
-**2026-11-27（v8.1.8）审计结论**：`ABIVersion` 仍为 1；插件生命周期方法名、`management.register/handle`、`host.http.*` 请求/响应字段与 `loader_unix.go` 预检流程均未变化。`SchemaVersion` 升至 11，新增的 `scheduler.pick.cancel`、`host.context.done/wait` 等均为可选能力（仅 scheduler/Home executor 插件使用），本插件继续声明 6 即可。`host.go` 新增 reconfigure 回滚与热重载协调，要求插件在 `plugin.register/reconfigure` 失败时保持旧注册语义；本插件始终返回成功信封，无需调整。SDK 依赖已升级至 `v8.1.8`，线格式测试通过。
+**2026-11-27（v8.1.8）审计结论**：`ABIVersion` 仍为 1；插件生命周期方法名、`management.register/handle`、`host.http.*` 请求/响应字段与 `loader_unix.go` 预检流程均未变化。`SchemaVersion` 升至 11，新增的 `scheduler.pick.cancel`、`host.context.done/wait` 等均为可选能力（仅 scheduler/Home executor 插件使用），本插件继续声明 6 即可。`host.go` 新增 reconfigure 回滚与热重载协调，要求插件在 `plugin.register/reconfigure` 失败时保持旧注册语义；本插件始终返回成功信封，无需调整。SDK 依赖已升级至 `v8.1.8`，线格式测试通过。部署主机的自动升级脚本 ABI 守卫已同步至 `cpa-auto-update.env`（`EXPECTED_ABI=1` / `EXPECTED_SCHEMA=11`）；每次完成新版审计后需同步该基线（详见 `AGENTS.local.md`）。
 
 ### 关于 `/v0/management` 的「废弃」注记（不要误读）
 
