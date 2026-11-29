@@ -6,7 +6,7 @@ GOOS=$(go env GOHOSTOS)
 
 case "${GITHUB_REF:-}" in
   refs/tags/v*) VERSION=${GITHUB_REF#refs/tags/v} ;;
-  *) VERSION=0.4.3 ;;
+  *) VERSION=0.6.0 ;;
 esac
 
 case $GOOS in
@@ -47,7 +47,7 @@ esac
 
 go build -buildvcs=false -trimpath -buildmode=c-shared \
   -ldflags "-s -w" \
-  -o "dist/model-quota.$EXT" .
+  -o "dist/model-quota-cliproxyapi.$EXT" .
 
 rm -f dist/*.h
-echo "Built dist/model-quota.$EXT for $GOOS/$GOARCH"
+echo "Built dist/model-quota-cliproxyapi.$EXT for $GOOS/$GOARCH"

@@ -441,7 +441,7 @@ function formatRelativeTime(date) {
 }
 
 function getManagementKey() {
-  const custom = localStorage.getItem("model-quota:management-key");
+  const custom = localStorage.getItem("model-quota-cliproxyapi:management-key");
   if (custom) return custom.trim();
   return "";
 }
@@ -457,7 +457,7 @@ function saveCustomKey() {
     alert("请输入有效的管理密钥");
     return;
   }
-  localStorage.setItem("model-quota:management-key", val);
+  localStorage.setItem("model-quota-cliproxyapi:management-key", val);
   $('auth-banner').style.display = 'none';
   refresh();
 }
@@ -646,7 +646,7 @@ async function refresh() {
 
   try {
     // 严格遵循 CPA 路由规范：向受管理密钥保护的 /v0/management/... 端点发起请求
-    const resp = await fetch('/v0/management/plugins/model-quota/query', {
+    const resp = await fetch('/v0/management/plugins/model-quota-cliproxyapi/query', {
       method: 'GET',
       headers: {
         'Accept': 'application/json',

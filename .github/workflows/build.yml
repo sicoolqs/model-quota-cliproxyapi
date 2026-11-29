@@ -38,7 +38,7 @@ jobs:
       - run: sh scripts/ci-build.sh ${{ matrix.arch }}
       - uses: actions/upload-artifact@v4
         with:
-          name: model-quota-${{ matrix.os }}-${{ matrix.arch }}
+          name: model-quota-cliproxyapi-${{ matrix.os }}-${{ matrix.arch }}
           path: dist/
 
   build-native:
@@ -61,7 +61,7 @@ jobs:
       - run: sh scripts/ci-build.sh ${{ matrix.arch }}
       - uses: actions/upload-artifact@v4
         with:
-          name: model-quota-${{ matrix.os }}-${{ matrix.arch }}
+          name: model-quota-cliproxyapi-${{ matrix.os }}-${{ matrix.arch }}
           path: dist/
 
   release:
@@ -78,11 +78,11 @@ jobs:
         run: |
           VERSION=${GITHUB_REF_NAME#v}
           mkdir dist
-          for dir in artifacts/model-quota-*; do
-            platform=${dir#artifacts/model-quota-}
+          for dir in artifacts/model-quota-cliproxyapi-*; do
+            platform=${dir#artifacts/model-quota-cliproxyapi-}
             os_name=${platform%-*}
             arch_name=${platform##*-}
-            zip -j -q "dist/model-quota_${VERSION}_${os_name}_${arch_name}.zip" "$dir"/*
+            zip -j -q "dist/model-quota-cliproxyapi_${VERSION}_${os_name}_${arch_name}.zip" "$dir"/*
           done
           cd dist
           sha256sum *.zip > checksums.txt
@@ -93,6 +93,6 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Model Quota $GITHUB_REF_NAME" \
+            --title "Model Quota (cliproxyapi) $GITHUB_REF_NAME" \
             --generate-notes \
             dist/*

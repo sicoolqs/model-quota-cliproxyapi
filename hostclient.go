@@ -3,7 +3,7 @@ package main
 import (
 	"time"
 
-	"github.com/ZRZ-0805/cpa-plugin-model-quota/internal/balance"
+	"model-quota-cliproxyapi/internal/balance"
 )
 
 // hostClient 把 C ABI 宿主回调（见 main.go 的 callHostMethod）封装为 balance.HostClient。

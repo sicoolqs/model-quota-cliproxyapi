@@ -1,5 +1,5 @@
 // Package config 解析宿主传入的插件配置 YAML。
-// 宿主把 plugins.configs.balance-monitor 下的字段标准化为 YAML 字节后传给
+// 宿主把 plugins.configs.model-quota-cliproxyapi 下的字段标准化为 YAML 字节后传给
 // plugin.register / plugin.reconfigure，本包只解析插件自有字段。
 package config
 
@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/ZRZ-0805/cpa-plugin-model-quota/internal/secretbox"
+	"model-quota-cliproxyapi/internal/secretbox"
 	"gopkg.in/yaml.v3"
 )
 

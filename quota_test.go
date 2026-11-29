@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ZRZ-0805/cpa-plugin-model-quota/internal/config"
+	"model-quota-cliproxyapi/internal/config"
 )
 
 // scriptedClient 按请求 URL 返回对应供应商的最小合法响应，模拟固定延迟的上游。

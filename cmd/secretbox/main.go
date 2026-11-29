@@ -8,7 +8,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/ZRZ-0805/cpa-plugin-model-quota/internal/secretbox"
+	"model-quota-cliproxyapi/internal/secretbox"
 )
 
 func main() {

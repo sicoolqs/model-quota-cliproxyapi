@@ -1,4 +1,4 @@
-module github.com/ZRZ-0805/cpa-plugin-model-quota
+module model-quota-cliproxyapi
 
 go 1.26.10
 

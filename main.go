@@ -1,4 +1,4 @@
-// model-quota 是 CLIProxyAPI 的原生动态库插件：
+// model-quota-cliproxyapi 是 CLIProxyAPI 的原生动态库插件：
 // 实时查询智谱 GLM Coding Plan 用量、DeepSeek 账户余额、OpenCode Zen（Go 套餐
 // 用量与账户余额）与 Trae 企业模型额度，并通过插件自带 Management API 资源页面
 // 展示。请求统一经 host.http.do 宿主回调发出。
@@ -69,8 +69,8 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/ZRZ-0805/cpa-plugin-model-quota/internal/balance"
-	"github.com/ZRZ-0805/cpa-plugin-model-quota/internal/config"
+	"model-quota-cliproxyapi/internal/balance"
+	"model-quota-cliproxyapi/internal/config"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi"
 )
 
@@ -78,11 +78,11 @@ import (
 var resourceFS embed.FS
 
 const (
-	pluginID      = "model-quota"
-	pluginVersion = "0.5.1"
-	// panelPath 作为静态资源路由注册 (/v0/resource/plugins/model-quota/panel)：仅提供无状态静态 UI。
-	// queryPath 作为受保护的管理路由注册 (/v0/management/plugins/model-quota/query)：强制要求管理密钥鉴权。
-	queryPath = "/plugins/model-quota/query"
+	pluginID      = "model-quota-cliproxyapi"
+	pluginVersion = "0.6.0"
+	// panelPath 作为静态资源路由注册 (/v0/resource/plugins/model-quota-cliproxyapi/panel)：仅提供无状态静态 UI。
+	// queryPath 作为受保护的管理路由注册 (/v0/management/plugins/model-quota-cliproxyapi/query)：强制要求管理密钥鉴权。
+	queryPath = "/plugins/" + pluginID + "/query"
 	panelPath = "/panel"
 	// pluginSchemaVersion 声明插件所需的 RPC schema 语义：仅需 6（管理响应保留原始 JSON，
 	// 不做 HTML 转义）。刻意不跟随最新 SchemaVersion，避免启用本插件未使用的能力门控。
@@ -207,8 +207,8 @@ func registrationPayload() map[string]any {
 			"Name":             "Model Quota (大模型额度与余额查询)",
 			"Version":          pluginVersion,
 			"Author":           "ZRZ-0805",
-			"GitHubRepository": "https://github.com/ZRZ-0805/cpa-plugin-model-quota",
-			"Logo":             "https://raw.githubusercontent.com/ZRZ-0805/cpa-plugin-model-quota/main/logo.svg",
+			"GitHubRepository": "https://github.com/sicoolqs/model-quota-cliproxyapi",
+			"Logo":             "https://raw.githubusercontent.com/sicoolqs/model-quota-cliproxyapi/main/logo.svg",
 			"Description":      "实时查询智谱 GLM Coding Plan 用量、DeepSeek 账户余额、OpenCode Zen Go 套餐用量与账户余额、Trae 企业模型额度，支持同供应商聚合展示、重置倒计时与官方 LOGO。 / Real-time quota and balance tracking for GLM Coding Plan, DeepSeek, OpenCode Zen and Trae Enterprise.",
 			"ConfigFields": []map[string]any{
 				{

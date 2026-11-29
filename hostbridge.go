@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ZRZ-0805/cpa-plugin-model-quota/internal/balance"
+	"model-quota-cliproxyapi/internal/balance"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi"
 )
 

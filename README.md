@@ -10,7 +10,7 @@
 
 ## 中文说明
 
-**Model Quota (`model-quota`)** 是专为 [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) 及 [EasyCLIProxyAPI](https://github.com/router-for-me/EasyCLIProxyAPI) 开发的原生动态库插件。
+**Model Quota (`model-quota-cliproxyapi`)** 是专为 [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) 及 [EasyCLIProxyAPI](https://github.com/router-for-me/EasyCLIProxyAPI) 开发的原生动态库插件。
 
 它在桌面端或网页端提供一个优雅聚合的监控面板，帮助开发者实时掌握各个大模型供应商的账户余额、Coding Plan 套餐用量、5 小时/每周额度进度条与重置倒计时。
 
@@ -21,7 +21,7 @@
 - 🎨 **官方矢量 LOGO 与原生适配**：内联智谱 GLM 彩色几何渐变 LOGO 与 DeepSeek 蓝鲸 LOGO，完全适配 EasyCLIProxyAPI 的浅色与深色主题。
 - 🏢 **Trae 企业模型额度**：邮箱/密码自动登录控制台并缓存会话，只展示在役企业模型的周期限额、已用比例、重置倒计时与成员用量。
 - 🔐 **配置密文支持**：`trae_console_password` 支持 `enc:v1:` AES-256-GCM 密文，密钥由环境变量 `CPA_PLUGIN_SECRET_KEY` 注入，配置文件中不落明文。
-- 🔑 **标准插件配置支持**：API Key 通过官方生命周期配置钩子（`plugins.configs.model-quota`）安全传入，可在客户端界面配置，也可在配置文件中按需指定。
+- 🔑 **标准插件配置支持**：API Key 通过官方生命周期配置钩子（`plugins.configs.model-quota-cliproxyapi`）安全传入，可在客户端界面配置，也可在配置文件中按需指定。
 - 🛡️ **严格遵循 CPA 路由安全规范**：静态界面挂载于资源路由，动态额度查询通过受管理密钥鉴权的管理路由执行，安全可靠。
 - ⚡ **零额外依赖**：纯静态资源全嵌入，原生 C ABI 交互，通过内核宿主回调（`host.http.do`）发起网络查询，完美复用本地代理设置。
 
@@ -43,13 +43,13 @@
 #### 方式一：通过 EasyCLIProxyAPI 插件商店安装（推荐）
 
 1. 在客户端打开 **「插件」->「插件商店」**。
-2. 搜索 **`model-quota`** 或 **`大模型额度`**，点击安装。
+2. 搜索 **`model-quota-cliproxyapi`** 或 **`大模型额度`**，点击安装。
 3. 安装完成后重启内核，侧边栏或插件列表中将直接出现 **「额度查询」** 按钮。
 
 #### 方式二：手动离线安装
 
-1. 从 [Releases](https://github.com/ZRZ-0805/cpa-plugin-model-quota/releases) 下载适合您操作系统的 ZIP 压缩包（如 `model-quota_0.3.0_windows_amd64.zip`）。
-2. 解压并将动态库（Windows 为 `model-quota.dll`，Linux 为 `model-quota.so`，macOS 为 `model-quota.dylib`）放入内核的 `plugins/<GOOS>/<GOARCH>/` 或 `plugins/` 目录。
+1. 从 [Releases](https://github.com/sicoolqs/model-quota-cliproxyapi/releases) 下载适合您操作系统的 ZIP 压缩包（如 `model-quota-cliproxyapi_0.6.0_windows_amd64.zip`）。
+2. 解压并将动态库（Windows 为 `model-quota-cliproxyapi.dll`，Linux 为 `model-quota-cliproxyapi.so`，macOS 为 `model-quota-cliproxyapi.dylib`）放入内核的 `plugins/<GOOS>/<GOARCH>/` 或 `plugins/` 目录。
 
    **实际部署目录示例**（按您的运行环境任选其一）：
 
@@ -59,33 +59,33 @@
    └── plugins/
        └── linux/
            └── amd64/
-               └── model-quota.so        # Linux x64
+               └── model-quota-cliproxyapi.so        # Linux x64
 
    # Linux ARM64（如树莓派、ARM 云主机）
    /CLIProxyAPI/
    └── plugins/
        └── linux/
            └── arm64/
-               └── model-quota.so
+               └── model-quota-cliproxyapi.so
 
    # Windows（本机直接运行）
    CLIProxyAPI\
    └── plugins\
        └── windows\
            └── amd64\
-               └── model-quota.dll       # Windows x64
+               └── model-quota-cliproxyapi.dll       # Windows x64
 
    # macOS Apple Silicon
    /Applications/CLIProxyAPI/
    └── plugins/
        └── darwin/
            └── arm64/
-               └── model-quota.dylib
+               └── model-quota-cliproxyapi.dylib
 
    # 扁平目录（不按平台分层，内核同样可发现）
    /CLIProxyAPI/
    └── plugins/
-       └── model-quota.so
+       └── model-quota-cliproxyapi.so
    ```
 
    > 💡 注意：目录名使用 Go 的平台标识——`linux` / `windows` / `darwin`（macOS），而非 `macos`；Linux 产物请选择与您容器/系统 libc 匹配的版本（glibc 或 musl）。
@@ -95,7 +95,7 @@
      enabled: true
      dir: "plugins"
      configs:
-       model-quota:
+       model-quota-cliproxyapi:
          enabled: true
          priority: 1
          glm_api_key: "你的智谱API密钥"
@@ -123,7 +123,7 @@
 
 ## English
 
-**Model Quota (`model-quota`)** is an official-compliant native dynamic library plugin for [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) and [EasyCLIProxyAPI](https://github.com/router-for-me/EasyCLIProxyAPI).
+**Model Quota (`model-quota-cliproxyapi`)** is an official-compliant native dynamic library plugin for [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) and [EasyCLIProxyAPI](https://github.com/router-for-me/EasyCLIProxyAPI).
 
 It provides an intuitive, consolidated dashboard to monitor your AI provider accounts, including GLM Coding Plan quotas, 5-hour/weekly usage progress, reset countdowns, DeepSeek balances, OpenCode Go plan usage, OpenCode Zen account balance, and Trae Enterprise model quotas.
 
@@ -134,7 +134,7 @@ It provides an intuitive, consolidated dashboard to monitor your AI provider acc
 - 🎨 **Official Vector Logos & Dark Mode**: Inline SVG graphics for GLM and DeepSeek, automatically adapting to light and dark themes.
 - 🏢 **Trae Enterprise Quotas**: Automatic console login with email/password and cached sessions; only active enterprise models are shown, with usage progress, reset countdowns and member usage.
 - 🔐 **Encrypted Secrets**: `trae_console_password` supports `enc:v1:` AES-256-GCM ciphertext keyed by `CPA_PLUGIN_SECRET_KEY`, so plugin config never stores the plaintext.
-- 🔑 **Standard Plugin Configuration**: Upstream API keys are configured securely via standard plugin configurations (`plugins.configs.model-quota`).
+- 🔑 **Standard Plugin Configuration**: Upstream API keys are configured securely via standard plugin configurations (`plugins.configs.model-quota-cliproxyapi`).
 - 🛡️ **CPA Architecture Compliant**: Strictly adheres to CPA route boundary specifications. Dynamic queries are secured under `/v0/management/...`, and UI assets are cleanly served as static resources.
 - ⚡ **Zero External Dependencies**: Embedded UI resources, native C ABI invocation, and requests issued securely through host callbacks (`host.http.do`).
 
