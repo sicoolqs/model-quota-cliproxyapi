@@ -175,7 +175,7 @@ CPA 仓库 `AGENTS.md` 声称 `/v0/management` 已废弃——那**仅针对内�
 
 ### 发布流程
 
-1. 在原仓库目录构建 `dist/model-quota-cliproxyapi.so`（zig，glibc 2.17，命令见上文），记下 SHA-256。哈希只在内嵌字节相同时可复现：面板页面 `resources/index.html` 没有钉行尾，Windows autocrlf 检出是 CRLF、Linux 检出是 LF，在另一类检出里重建会得到不同哈希，不能据此判定产物被改动。
+1. 在原仓库目录构建 `dist/model-quota-cliproxyapi.so`（zig，glibc 2.17，命令见上文），记下 SHA-256。哈希只在**同一目录、同一类检出**里重建才可复现，换目录或换检出都会得到不同哈希，不能据此判定产物被改动：同一提交换个目录构建，哈希就变（`-trimpath` 消不掉；2026-11-29 实测在临时 worktree 构建得到 `1ab57ff0…`，原目录构建为 `89e080d9…`）；面板页面 `resources/index.html` 也没有钉行尾，Windows autocrlf 检出是 CRLF、Linux 检出是 LF。
 2. 上传到插件目录下的临时文件名 `model-quota-cliproxyapi.so.upload`，远端 `sha256sum` 必须与本地一致。
 3. 等到静默窗口再切换，避免打断在途请求：`docker logs --since 10m` 近期没有代理请求，且容器网络命名空间里到 `:8317` 的已建立 TCP 连接为 0（`nsenter -t <容器 PID> -n ss -tn state established '( sport = :8317 )'`）。
 4. `cp -p` 把原文件备份为 `*.bak-<时间戳>`，用 `chown --reference` / `chmod --reference` 同步属主与权限后 `mv -f` 原子替换。
