@@ -130,3 +130,30 @@ CPA 仓库 `AGENTS.md` 声称 `/v0/management` 已废弃——那**仅针对内�
 - 默认 Linux 产物（`CLIProxyAPI_<version>_linux_<arch>.tar.gz`）**支持动态库插件**，且以 **GLIBC 2.17** 为基线编译——与本插件 glibc 2.17 构建目标一致。
 - `_no-plugin` 变体（面向 musl/OpenWrt 等）**不支持动态库插件**；FreeBSD arm64 产物同样不支持。
 - 因此部署前须确认宿主为「支持插件」的 CPA 构建；若宿主是 Alpine/musl 环境，需使用支持插件的 glibc 兼容构建（如官方默认 Linux 产物 + 兼容层），并改用 musl 目标另编插件。
+
+## 图标内嵌规范（必须遵守）
+
+**原则：插件对外呈现的所有图标都必须内嵌在插件产物里，禁止引用任何外部托管地址（GitHub raw、CDN、图床等）。** 实现方式参照同级目录 `trae-cliproxyapi` / `opencode-cliproxyapi` 的 `internal/logo` 包。新增或更换图标、修改面板、调整注册元数据时逐条对照本节，违反的改动不得提交。
+
+### 为什么要内嵌
+
+- 管理面板（CPAMC）把注册元数据的 `metadata.Logo` **原样写进 `<img src>`，由用户浏览器加载**。写成外链，图标能否显示就取决于用户浏览器能否访问托管站点：离线、GitHub 不可达、文件被移动或改名时都会裂图（面板回落为通用插头图标）。
+- 宿主下发插件列表前会用 `html.EscapeString` 转义 `logo`、`metadata.logo`、`metadata.name` 等字段（CPA `internal/api/handlers/management/plugins.go` → `htmlsanitize.String`），面板对这些字段不做实体解码。
+
+### 约束
+
+1. **插件列表图标 `metadata.Logo`**：只能取 `internal/logo` 包的 `logo.URL`——`//go:embed logo.svg` 读入素材，再 base64 编码为 `data:image/svg+xml;base64,…`。禁止写回 `https://raw.githubusercontent.com/...` 之类的外部网址，也禁止内联 SVG 原文（原文里的 `< > & " '` 会被宿主转义成实体而损坏图片；base64 字符集不含这些字符）。
+2. **素材 `internal/logo/logo.svg`**：必须正方形（面板图标容器为 40×40、移动端 36×36，`img` 为 `object-fit: cover`，非方形会被裁切）；必须自带不透明底板（面板不做深色主题反色，透明底上的图形在深色主题下不可见）；不得引用外部资源，不得含脚本。更换图标只需替换该文件，测试会校验以上约束。该文件经 `go:embed` 逐字节内嵌，换行由 `.gitattributes` 钉为 LF，不要改动。
+3. **面板 `resources/index.html` 中的图标**：供应商 LOGO（`ICONS` 表）一律内联——矢量用内联 `<svg>`，位图用 `data:image/…;base64` data URL；按钮、倒计时等界面图标同样内联 `<svg>`。面板不得加载任何外部资源：禁止 `<img src="https://…">`、CSS `url(http…)`、`@import`、`<link>` / `<script src>` 外链字体与图标库（导航用的 `<a href>` 不限）。`index.html` 本身经 `//go:embed` 编入动态库。
+4. **注册元数据的展示字段**（`Name`、`Author`、`Logo`）不得包含 `& ' " < >`：会被宿主转义，并在面板上原样显示成实体。
+
+### 回归测试
+
+- `internal/logo/logo_test.go`：`logo.URL` 必须是内嵌 `logo.svg` 的 base64 data URL，能原样通过宿主转义，且素材满足正方形 / 不透明底板 / 自包含约束。
+- `sdk_test.go` 的 `TestRegistrationLogoIsEmbedded`：注册载荷的 `Logo` 必须等于 `logo.URL`。
+- `panel_test.go`：面板页面不得出现外链图片与外部资源，且每个供应商都有内联图标；内置违规样例，确保规则确实会触发。
+- 改动图标、面板或注册元数据后运行 `CGO_ENABLED=1 go test ./...`。CI 的 test job 只跑 `go test ./internal/...`，根包的面板与注册测试仅在本地执行，提交前务必在本地跑全量测试。
+
+### 已知代价（勿重复排查）
+
+- **EasyCLIProxyAPI 的插件列表不显示内嵌图标**：其 `safePluginLogoUrl`（`src/services/pluginLogos.ts`）只放行绝对 `http(s)` 网址，明确拒绝 `data:`，内嵌图标在该客户端回落为通用拼图图标。CPAMC 不受影响（`PluginRow` 把 `logo` 原样交给 `<img src>`）。这是内嵌原则已知且已接受的代价，**不要为了迁就它改回外链**。本插件自带的「额度查询」面板由内核作为静态资源提供，其中的内联图标不经过 `metadata.Logo`，不受此限。

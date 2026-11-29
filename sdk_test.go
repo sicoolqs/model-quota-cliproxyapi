@@ -2,10 +2,14 @@ package main
 
 import (
 	"encoding/json"
+	"html"
+	"strings"
 	"testing"
 
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
+
+	"model-quota-cliproxyapi/internal/logo"
 )
 
 // TestEnvelopeWireFormat 锁定 RPC 信封的 JSON 线格式：
@@ -39,6 +43,30 @@ func TestRegistrationContract(t *testing.T) {
 	metadata, ok := payload["metadata"].(map[string]any)
 	if !ok || metadata["Name"] == "" || metadata["Version"] == "" {
 		t.Errorf("metadata 缺少必要字段: %v", payload["metadata"])
+	}
+}
+
+// TestRegistrationLogoIsEmbedded 锁定插件列表图标的内嵌约束（AGENTS.md「图标内嵌规范」）：
+// metadata.Logo 只能是编译进产物的 data URL（logo.URL），不能回退成 GitHub raw 之类的外部托管网址。
+func TestRegistrationLogoIsEmbedded(t *testing.T) {
+	metadata, ok := registrationPayload()["metadata"].(map[string]any)
+	if !ok {
+		t.Fatal("注册载荷缺少 metadata")
+	}
+	logoValue, _ := metadata["Logo"].(string)
+	if !strings.HasPrefix(logoValue, "data:image/") || logoValue != logo.URL {
+		t.Fatalf("metadata.Logo 必须是内嵌的 data URL（logo.URL），得到: %.80v", metadata["Logo"])
+	}
+	// 宿主下发插件列表前会 HTML 转义 metadata，面板对 Name / Author / Logo 不做实体解码。
+	for _, field := range []string{"Name", "Author", "Logo"} {
+		value, _ := metadata[field].(string)
+		if value == "" {
+			t.Errorf("metadata.%s 不能为空", field)
+			continue
+		}
+		if escaped := html.EscapeString(value); escaped != value {
+			t.Errorf("metadata.%s = %q 会被宿主转义成 %q 并原样显示", field, value, escaped)
+		}
 	}
 }
 
@@ -78,6 +106,9 @@ func TestRegistrationPayloadDecodesAsHostMetadata(t *testing.T) {
 	}
 	if registration.Metadata.Name == "" || registration.Metadata.Version == "" {
 		t.Errorf("metadata 解码缺失必要字段: %+v", registration.Metadata)
+	}
+	if registration.Metadata.Logo != logo.URL {
+		t.Errorf("宿主解码出的 metadata.Logo 不是内嵌图标 logo.URL: %.80q", registration.Metadata.Logo)
 	}
 	if got := len(registration.Metadata.ConfigFields); got != 8 {
 		t.Errorf("ConfigFields 应解码出 8 个字段，得到 %d", got)

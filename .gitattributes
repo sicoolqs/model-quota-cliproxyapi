@@ -1,0 +1,3 @@
+# Icon sources are embedded byte-for-byte (go:embed). Keep their line endings
+# identical on every platform so the data URL does not depend on core.autocrlf.
+*.svg text eol=lf

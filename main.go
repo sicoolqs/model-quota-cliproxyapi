@@ -71,6 +71,7 @@ import (
 
 	"model-quota-cliproxyapi/internal/balance"
 	"model-quota-cliproxyapi/internal/config"
+	"model-quota-cliproxyapi/internal/logo"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi"
 )
 
@@ -203,12 +204,14 @@ func handleRegister(request []byte) ([]byte, error) {
 func registrationPayload() map[string]any {
 	return map[string]any{
 		"schema_version": pluginSchemaVersion,
+		// metadata.Logo 是内嵌 data URL（见 AGENTS.md「图标内嵌规范」）：面板把它原样写入 <img src>，
+		// 外链在离线或托管站点不可达时会裂图；且宿主会转义 metadata，不能内联 SVG 原文。
 		"metadata": map[string]any{
 			"Name":             "Model Quota (大模型额度与余额查询)",
 			"Version":          pluginVersion,
 			"Author":           "ZRZ-0805",
 			"GitHubRepository": "https://github.com/sicoolqs/model-quota-cliproxyapi",
-			"Logo":             "https://raw.githubusercontent.com/sicoolqs/model-quota-cliproxyapi/main/logo.svg",
+			"Logo":             logo.URL,
 			"Description":      "实时查询智谱 GLM Coding Plan 用量、DeepSeek 账户余额、OpenCode Zen Go 套餐用量与账户余额、Trae 企业模型额度，支持同供应商聚合展示、重置倒计时与官方 LOGO。 / Real-time quota and balance tracking for GLM Coding Plan, DeepSeek, OpenCode Zen and Trae Enterprise.",
 			"ConfigFields": []map[string]any{
 				{

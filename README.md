@@ -18,7 +18,7 @@
 
 - 📊 **同供应商深度聚合**：智谱 GLM 的 5 小时额度、每周额度、月度 MCP 调用次数全部整合于同一张卡片，清晰直观。
 - ⏳ **精确重置倒计时**：清晰显示下次额度重置的具体日期时间以及相对倒计时（如 `重置于 10/18 23:30 (2小时45分后)`）。
-- 🎨 **官方矢量 LOGO 与原生适配**：内联智谱 GLM 彩色几何渐变 LOGO 与 DeepSeek 蓝鲸 LOGO，完全适配 EasyCLIProxyAPI 的浅色与深色主题。
+- 🎨 **官方矢量 LOGO 与原生适配**：内联智谱 GLM 彩色几何渐变 LOGO 与 DeepSeek 蓝鲸 LOGO，完全适配 EasyCLIProxyAPI 的浅色与深色主题；插件列表图标同样内嵌于动态库（data URL），不依赖 GitHub 等外部图床。
 - 🏢 **Trae 企业模型额度**：邮箱/密码自动登录控制台并缓存会话，只展示在役企业模型的周期限额、已用比例、重置倒计时与成员用量。
 - 🔐 **配置密文支持**：`trae_console_password` 支持 `enc:v1:` AES-256-GCM 密文，密钥由环境变量 `CPA_PLUGIN_SECRET_KEY` 注入，配置文件中不落明文。
 - 🔑 **标准插件配置支持**：API Key 通过官方生命周期配置钩子（`plugins.configs.model-quota-cliproxyapi`）安全传入，可在客户端界面配置，也可在配置文件中按需指定。
@@ -131,7 +131,7 @@ It provides an intuitive, consolidated dashboard to monitor your AI provider acc
 
 - 📊 **Consolidated Provider View**: All limits for the same provider (e.g. GLM 5-hour limit, weekly limit, MCP calls) are grouped into a single card.
 - ⏳ **Reset Time Countdowns**: Live countdowns indicating when your quota window will replenish (e.g. `Resets at 23:30 (in 2h 45m)`).
-- 🎨 **Official Vector Logos & Dark Mode**: Inline SVG graphics for GLM and DeepSeek, automatically adapting to light and dark themes.
+- 🎨 **Official Vector Logos & Dark Mode**: Inline SVG graphics for GLM and DeepSeek, automatically adapting to light and dark themes. The plugin-list icon is embedded in the library as a data URL and never depends on an externally hosted file.
 - 🏢 **Trae Enterprise Quotas**: Automatic console login with email/password and cached sessions; only active enterprise models are shown, with usage progress, reset countdowns and member usage.
 - 🔐 **Encrypted Secrets**: `trae_console_password` supports `enc:v1:` AES-256-GCM ciphertext keyed by `CPA_PLUGIN_SECRET_KEY`, so plugin config never stores the plaintext.
 - 🔑 **Standard Plugin Configuration**: Upstream API keys are configured securely via standard plugin configurations (`plugins.configs.model-quota-cliproxyapi`).
