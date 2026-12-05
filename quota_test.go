@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"model-quota-cliproxyapi/internal/balance"
 	"model-quota-cliproxyapi/internal/config"
 )
 
@@ -136,6 +137,106 @@ func TestRunQuotaQueriesTrae(t *testing.T) {
 	}
 }
 
+// unsubscribedGoClient 让 Go 用量接口返回退订后的真实响应（403 + EntitlementError），
+// Zen 余额接口照常返回，用于验证「退订是信息态而非错误」。
+type unsubscribedGoClient struct {
+	scriptedClient
+}
+
+func (c unsubscribedGoClient) DoHTTP(url string, headers map[string][]string, timeout time.Duration) ([]byte, error) {
+	if strings.Contains(url, "/zen/go/v1/usage") {
+		return nil, &balance.UpstreamError{
+			StatusCode: 403,
+			Message:    `上游返回 HTTP 403: {"type":"error","error":{"type":"EntitlementError","message":"OpenCode Go subscription required."}}`,
+			Body:       `{"type":"error","error":{"type":"EntitlementError","message":"OpenCode Go subscription required."}}`,
+		}
+	}
+	return c.scriptedClient.DoHTTP(url, headers, timeout)
+}
+
+// TestRunQuotaQueriesOpenCodeGoUnsubscribed 锁定退订后的行为：
+// 不产生 errors（面板不再常驻一条原始 JSON），改为一条灰色信息态条目；
+// Go 卡片位置仍固定排在 Zen 余额之前，Zen 余额不受影响。
+func TestRunQuotaQueriesOpenCodeGoUnsubscribed(t *testing.T) {
+	cfg := config.Config{OpenCodeAPIKey: "o"}
+	report := runQuotaQueries(unsubscribedGoClient{}, cfg, 5*time.Second)
+	if _, ok := report.Errors["opencode-go"]; ok {
+		t.Fatalf("退订不应记入 errors: %v", report.Errors)
+	}
+	if len(report.Errors) != 0 {
+		t.Fatalf("不应有任何查询错误: %v", report.Errors)
+	}
+	if len(report.Entries) != 2 {
+		t.Fatalf("期望 1 条 Go 信息态 + 1 条 Zen 余额，得到 %d", len(report.Entries))
+	}
+	if report.Entries[0].Provider != "opencode-go" || !report.Entries[0].Notice {
+		t.Errorf("首条应为 Go 信息态条目，得到 %+v", report.Entries[0])
+	}
+	if report.Entries[0].Remaining != "未订阅" {
+		t.Errorf("信息态条目应显示「未订阅」，得到 %q", report.Entries[0].Remaining)
+	}
+	if report.Entries[1].Provider != "opencode-zen" || report.Entries[1].Remaining != "$9.9996672" {
+		t.Errorf("Zen 余额应保持正常，得到 %+v", report.Entries[1])
+	}
+}
+
+// TestRunQuotaQueriesOpenCodeGoForbiddenNotEntitlement 确保非 Entitlement 的 403
+// （例如 Cloudflare 拦截页）仍按故障上报，不会被误判成「未订阅」。
+func TestRunQuotaQueriesOpenCodeGoForbiddenNotEntitlement(t *testing.T) {
+	cfg := config.Config{OpenCodeAPIKey: "o"}
+	client := forbiddenGoClient{}
+	report := runQuotaQueries(client, cfg, 5*time.Second)
+	if _, ok := report.Errors["opencode-go"]; !ok {
+		t.Fatalf("非 Entitlement 的 403 应记入 errors: %v", report.Errors)
+	}
+	for _, entry := range report.Entries {
+		if entry.Provider == "opencode-go" {
+			t.Errorf("非 Entitlement 的 403 不应产生 Go 信息态条目: %+v", entry)
+		}
+	}
+}
+
+// forbiddenGoClient 让 Go 用量接口返回 WAF 风格的 403（非 JSON 业务错误）。
+type forbiddenGoClient struct {
+	scriptedClient
+}
+
+func (c forbiddenGoClient) DoHTTP(url string, headers map[string][]string, timeout time.Duration) ([]byte, error) {
+	if strings.Contains(url, "/zen/go/v1/usage") {
+		return nil, &balance.UpstreamError{
+			StatusCode: 403,
+			Message:    "上游返回 HTTP 403: <html><body>Forbidden</body></html>",
+			Body:       "<html><body>Forbidden</body></html>",
+		}
+	}
+	return c.scriptedClient.DoHTTP(url, headers, timeout)
+}
+
+// noUsageOpenCodeClient 模拟订阅到期后残留的空记录：Go 用量接口返回 200 但没有窗口数据。
+type noUsageOpenCodeClient struct {
+	scriptedClient
+}
+
+func (c noUsageOpenCodeClient) DoHTTP(url string, headers map[string][]string, timeout time.Duration) ([]byte, error) {
+	if strings.Contains(url, "/zen/go/v1/usage") {
+		return []byte(`{"usage": {"rolling": {"status": "ok", "percent": 0, "resetsAt": ""}, "weekly": {"status": "ok", "percent": 0, "resetsAt": ""}, "monthly": {"status": "ok", "percent": 0, "resetsAt": ""}}}`), nil
+	}
+	return c.scriptedClient.DoHTTP(url, headers, timeout)
+}
+
+// TestRunQuotaQueriesOpenCodeGoEmptyRecord 锁定「200 但无窗口数据」同样按信息态处理。
+func TestRunQuotaQueriesOpenCodeGoEmptyRecord(t *testing.T) {
+	cfg := config.Config{OpenCodeAPIKey: "o"}
+	report := runQuotaQueries(noUsageOpenCodeClient{}, cfg, 5*time.Second)
+	if _, ok := report.Errors["opencode-go"]; ok {
+		t.Fatalf("空记录不应记入 errors: %v", report.Errors)
+	}
+	if len(report.Entries) != 2 || !report.Entries[0].Notice {
+		t.Fatalf("应产生 1 条信息态 + 1 条 Zen 余额，得到 %+v", report.Entries)
+	}
+}
+
+// TestRunQuotaQueriesPartialFailure 保持原有语义：真正的查询故障仍要上报。
 func TestRunQuotaQueriesPartialFailure(t *testing.T) {
 	cfg := config.Config{GLMAPIKey: "g", DeepSeekAPIKey: "d"}
 	report := runQuotaQueries(scriptedClient{delay: time.Millisecond}, cfg, 5*time.Second)

@@ -117,9 +117,12 @@ func sendHostHTTP(callHost func(string, []byte) ([]byte, error), request hostHTT
 		return nil, nil, fmt.Errorf("解析宿主 HTTP 响应失败: %w", errUnmarshal)
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		// 响应体副本留长一些（512 字符），用于识别 403 + EntitlementError 这类业务语义；
+		// 展示给用户的错误消息仍截断到 200 字符。
 		return nil, nil, &balance.UpstreamError{
 			StatusCode: response.StatusCode,
 			Message:    fmt.Sprintf("上游返回 HTTP %d: %s", response.StatusCode, truncate(string(response.Body), 200)),
+			Body:       truncate(string(response.Body), 512),
 		}
 	}
 	return response.Body, response.Headers, nil

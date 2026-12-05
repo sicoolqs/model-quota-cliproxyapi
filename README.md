@@ -31,12 +31,14 @@
 |---|---|---|
 | **智谱 GLM** | 5 小时额度比例、每周额度比例、MCP 每月调用、套餐档位 (Lite/Pro 等)、下次重置时间 | `https://open.bigmodel.cn/api/monitor/usage/quota/limit` |
 | **DeepSeek** | 账户总余额、币种、可用状态 | `https://api.deepseek.com/user/balance` |
-| **OpenCode Go** | 滚动 (5 小时)/每周/每月额度比例与重置时间 | `https://opencode.ai/zen/go/v1/usage` |
+| **OpenCode Go** | 滚动 (5 小时)/每周/每月额度比例与重置时间；未订阅时显示「未订阅」信息态（不报错） | `https://opencode.ai/zen/go/v1/usage` |
 | **OpenCode Zen** | 账户可用余额（MicroCents 换算美元）、计费模式与信用额度 | `https://opencode.ai/console/api/billing/status` |
 | **Trae Enterprise** | 企业模型当前周期额度（已用/限额 tokens、百分比与重置时间） | `https://console.enterprise.trae.cn`（控制台接口，邮箱/密码自动登录） |
 | *更多供应商* | *架构高度模块化，持续拓展中* | *统一接口抽象* |
 
 > Trae Enterprise 仅展示在役企业模型：控制台对停用/历史轮换模型返回 1 个单位（10,000 tokens）的占位额度，插件会自动过滤；模型名使用 `config_name`，与 trae-cliproxyapi 已发布清单一致。
+>
+> OpenCode 的 `opencode_api_key` 同时查询 Go 套餐用量与 Zen 账户余额。退订 Go 后 `/zen/go/v1/usage` 会返回 `403 + EntitlementError`，这是正常的订阅状态而非查询故障：插件把它渲染为灰色的「未订阅」信息条目，Zen 余额照常显示；只有真正的网络/鉴权故障才会出现在错误区。
 
 ### 🚀 安装与使用
 
@@ -48,7 +50,7 @@
 
 #### 方式二：手动离线安装
 
-1. 从 [Releases](https://github.com/sicoolqs/model-quota-cliproxyapi/releases) 下载适合您操作系统的 ZIP 压缩包（如 `model-quota-cliproxyapi_0.6.0_windows_amd64.zip`）。
+1. 从 [Releases](https://github.com/sicoolqs/model-quota-cliproxyapi/releases) 下载适合您操作系统的 ZIP 压缩包（如 `model-quota-cliproxyapi_0.6.1_windows_amd64.zip`）。
 2. 解压并将动态库（Windows 为 `model-quota-cliproxyapi.dll`，Linux 为 `model-quota-cliproxyapi.so`，macOS 为 `model-quota-cliproxyapi.dylib`）放入内核的 `plugins/<GOOS>/<GOARCH>/` 或 `plugins/` 目录。
 
    **实际部署目录示例**（按您的运行环境任选其一）：

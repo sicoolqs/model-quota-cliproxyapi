@@ -105,7 +105,7 @@ func ParseOpenCode(body []byte) ([]Entry, error) {
 	}
 	if usage.Rolling.ResetsAt == "" && usage.Weekly.ResetsAt == "" && usage.Monthly.ResetsAt == "" &&
 		usage.Rolling.Percent == 0 && usage.Weekly.Percent == 0 && usage.Monthly.Percent == 0 {
-		return nil, fmt.Errorf("OpenCode 响应中没有额度数据")
+		return nil, ErrOpenCodeNoUsageData
 	}
 	entries := make([]Entry, 0, len(windows))
 	for _, item := range windows {

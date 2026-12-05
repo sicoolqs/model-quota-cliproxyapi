@@ -62,6 +62,7 @@ import "C"
 import (
 	"embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -80,7 +81,7 @@ var resourceFS embed.FS
 
 const (
 	pluginID      = "model-quota-cliproxyapi"
-	pluginVersion = "0.6.0"
+	pluginVersion = "0.6.1"
 	// panelPath 作为静态资源路由注册 (/v0/resource/plugins/model-quota-cliproxyapi/panel)：仅提供无状态静态 UI。
 	// queryPath 作为受保护的管理路由注册 (/v0/management/plugins/model-quota-cliproxyapi/query)：强制要求管理密钥鉴权。
 	queryPath = "/plugins/" + pluginID + "/query"
@@ -383,6 +384,15 @@ func runQuotaQueries(client balance.HostClient, cfg config.Config, timeout time.
 			continue // 该供应商未配置 API Key
 		}
 		if res.err != nil {
+			// OpenCode Go 退订后 /zen/go/v1/usage 会返回 403 + EntitlementError，
+			// 订阅到期后也可能残留一条全零的空记录（200 但无窗口数据）。
+			// 这两种都是正常的业务状态而非查询故障：改为信息态条目，不写进 errors，
+			// 避免每次刷新都在错误区常驻一条原始 JSON。
+			if res.key == "opencode-go" &&
+				(balance.IsOpenCodeGoEntitlement(res.err) || errors.Is(res.err, balance.ErrOpenCodeNoUsageData)) {
+				report.Entries = append(report.Entries, balance.OpenCodeGoNotSubscribedEntries()...)
+				continue
+			}
 			report.Errors[res.key] = res.err.Error()
 		} else {
 			report.Entries = append(report.Entries, res.entries...)

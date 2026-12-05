@@ -22,6 +22,9 @@ type Entry struct {
 	Detail string `json:"detail,omitempty"`
 	// ResetAtMS 是额度窗口重置时间的 Unix 毫秒时间戳。0 表示未知。
 	ResetAtMS int64 `json:"reset_at_ms,omitempty"`
+	// Notice 标记该条目是状态提示而非额度数据（例如 OpenCode Go 已退订）。
+	// 面板用灰色样式展示，不画进度条。
+	Notice bool `json:"notice,omitempty"`
 }
 
 // Report 是一次完整查询的聚合结果。

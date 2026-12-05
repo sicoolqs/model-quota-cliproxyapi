@@ -238,6 +238,10 @@
     background: var(--badge-bg);
     color: var(--badge-text);
   }
+  .status-badge.muted {
+    background: var(--badge-bg);
+    color: var(--text-secondary);
+  }
 
   .quota-rows-container {
     display: flex;
@@ -252,6 +256,15 @@
     background: var(--bg-page);
     border: 1px solid var(--border-color);
     border-radius: 10px;
+  }
+  .quota-row.notice {
+    background: transparent;
+    border-style: dashed;
+  }
+  .quota-row.notice .quota-row-label,
+  .quota-row.notice .quota-row-value {
+    color: var(--text-secondary);
+    font-weight: 500;
   }
   .quota-row-top {
     display: flex;
@@ -386,7 +399,7 @@
 
 <div id="error-message" class="error-box" style="display: none;"></div>
 <div id="provider-container" class="provider-grid"></div>
-<div id="empty-state" class="empty-state" style="display: none;">正在获取数据...</div>
+<div id="empty-state" class="empty-state" style="display: none;">暂无可展示的额度数据</div>
 
 <script>
 const $ = (id) => document.getElementById(id);
@@ -468,6 +481,8 @@ function render(report) {
   container.innerHTML = '';
 
   const entries = report.entries || [];
+  // 空状态只在「查询成功但确实没有可展示条目」时出现；加载中的提示由 refresh() 单独管理。
+  $('empty-state').textContent = '暂无可展示的额度数据';
   $('empty-state').style.display = entries.length === 0 ? 'block' : 'none';
 
   // 1. 按 provider 分组
@@ -504,7 +519,7 @@ function render(report) {
 
     const tagline = document.createElement('div');
     tagline.className = 'provider-tagline';
-    tagline.textContent = provider === 'glm' ? 'BigModel Coding Plan' : (provider === 'opencode-go' ? 'Zen Go Plan' : (provider === 'opencode-zen' ? 'Zen 账户余额' : (provider === 'trae' ? '企业模型额度' : '官方账户余额')));
+    tagline.textContent = provider === 'glm' ? 'BigModel Coding Plan' : (provider === 'opencode-go' ? (items.some(i => i.notice) ? 'Zen 按量付费' : 'Zen Go Plan') : (provider === 'opencode-zen' ? 'Zen 账户余额' : (provider === 'trae' ? '企业模型额度' : '官方账户余额')));
     names.appendChild(tagline);
 
     info.appendChild(names);
@@ -518,12 +533,19 @@ function render(report) {
       badge.className = 'status-badge plan';
       badge.textContent = planItem ? planItem.detail.replace('套餐: ', '').toUpperCase() : 'Coding Plan';
     } else if (provider === 'opencode-go') {
-      const statusItem = items.find(i => i.detail && i.detail.includes('状态'));
-      if (statusItem) {
-        badge.className = 'status-badge warn';
-        badge.textContent = statusItem.detail.replace('状态: ', '').toUpperCase();
+      const noticeItem = items.find(i => i.notice);
+      if (noticeItem) {
+        // 已退订：这是订阅状态而非额度数据，用灰色 badge 而不是告警色。
+        badge.className = 'status-badge muted';
+        badge.textContent = '未订阅';
       } else {
-        badge.textContent = '正常可用';
+        const statusItem = items.find(i => i.detail && i.detail.includes('状态'));
+        if (statusItem) {
+          badge.className = 'status-badge warn';
+          badge.textContent = statusItem.detail.replace('状态: ', '').toUpperCase();
+        } else {
+          badge.textContent = '正常可用';
+        }
       }
     } else if (provider === 'trae') {
       badge.className = 'status-badge plan';
@@ -563,7 +585,7 @@ function render(report) {
 
       for (const item of items) {
         const row = document.createElement('div');
-        row.className = 'quota-row';
+        row.className = item.notice ? 'quota-row notice' : 'quota-row';
 
         const top = document.createElement('div');
         top.className = 'quota-row-top';
@@ -633,9 +655,15 @@ async function refresh() {
   btn.disabled = true;
   icon.classList.add('spin');
   $('error-message').style.display = 'none';
+  // 加载中的提示只在这里出现，查询结束（成功或失败）后一律撤掉或由 render() 改写，
+  // 避免「正在获取数据...」和错误提示同时挂在页面上。
+  const hint = $('empty-state');
+  hint.textContent = '正在获取数据...';
+  hint.style.display = 'block';
 
   const key = getManagementKey();
   if (!key) {
+    hint.style.display = 'none';
     $('auth-banner').style.display = 'flex';
     $('error-message').style.display = 'block';
     $('error-message').textContent = '未检测到 CPA 管理密钥。请在上方输入框填入您的 management secret-key，以安全访问受保护的管理路由。';
@@ -656,6 +684,7 @@ async function refresh() {
     });
 
     if (resp.status === 401 || resp.status === 403) {
+      hint.style.display = 'none';
       $('auth-banner').style.display = 'flex';
       throw new Error('管理密钥鉴权失败 (HTTP ' + resp.status + ')。请重新核对并在上方输入正确的管理密钥。');
     }
@@ -667,6 +696,7 @@ async function refresh() {
     const data = await resp.json();
     render(data);
   } catch (err) {
+    hint.style.display = 'none';
     $('error-message').style.display = 'block';
     $('error-message').textContent = '获取额度数据失败: ' + (err.message || err);
   } finally {

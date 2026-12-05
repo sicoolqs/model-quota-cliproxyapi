@@ -75,7 +75,9 @@ git push origin main
 
 ## CPA 版本适配与升级检查清单
 
-本插件基于 CLIProxyAPI v8 插件体系（最近合规审计：2026-11-27，基线 `v8.1.8` / `dbe641f`；历次审计：2026-11-21 `v8.0.80` / `f5c5681`、2026-11-18 `a5e8f69`/v8.0.77、2026-11-14 `1aaf56b`、2026-11-04 `01b24f1`、2026-11-02 `f7331b5`、2026-10-31 `dbb7062`、2026-10-19 `2422c6b` / v8.0.32）。适配新版 CPA 时按本清单重跑合规审计。
+本插件基于 CLIProxyAPI v8 插件体系（最近合规审计：2026-12-05，基线 `v8.1.15`；历次审计：2026-11-27 `v8.1.8` / `dbe641f`、2026-11-21 `v8.0.80` / `f5c5681`、2026-11-18 `a5e8f69`/v8.0.77、2026-11-14 `1aaf56b`、2026-11-04 `01b24f1`、2026-11-02 `f7331b5`、2026-10-31 `dbb7062`、2026-10-19 `2422c6b` / v8.0.32）。适配新版 CPA 时按本清单重跑合规审计。
+
+**2026-12-05（v8.1.15）审计结论**：自 `v8.1.8` 起 `sdk/pluginabi/types.go` **逐字节未变**（`ABIVersion=1`、`SchemaVersion=11`、`SchemaVersionRawManagementResponse=6` 均不变），`loader_unix.go` 预检流程、`pluginhost/management.go`（`/v0/resource/plugins` 与 `/v0/management`）、`host.go`、`http_bridge.go`、`rpc_schema.go`、`api/server_management.go` 及插件路由鉴权白名单全部一致，**无需任何改造**。`v8.1.9`–`v8.1.15` 的插件相关改动集中在流式 executor（post-terminal SSE/WS 投递、`scheduler.pick.cancel`、`host.context.*`、executor usage 记账）与 `sdk/pluginapi`（`ModelInfo.SupportsDecisions`、`SchedulerPickResponse.Reject*`），本插件不 import `sdk/pluginapi`、也不声明这些能力，继续声明 6 正确。SDK 依赖已升级至 `v8.1.15`（实测 `go get` + `go mod tidy` + `CGO_ENABLED=1 go test ./...` 全绿，零代码改动），`cpa-auto-update.env` 的 `EXPECTED_ABI=1` / `EXPECTED_SCHEMA=11` **无需调整**。
 
 **2026-11-27（v8.1.8）审计结论**：`ABIVersion` 仍为 1；插件生命周期方法名、`management.register/handle`、`host.http.*` 请求/响应字段与 `loader_unix.go` 预检流程均未变化。`SchemaVersion` 升至 11，新增的 `scheduler.pick.cancel`、`host.context.done/wait` 等均为可选能力（仅 scheduler/Home executor 插件使用），本插件继续声明 6 即可。`host.go` 新增 reconfigure 回滚与热重载协调，要求插件在 `plugin.register/reconfigure` 失败时保持旧注册语义；本插件始终返回成功信封，无需调整。SDK 依赖已升级至 `v8.1.8`，线格式测试通过。部署主机的自动升级脚本 ABI 守卫已同步至 `cpa-auto-update.env`（`EXPECTED_ABI=1` / `EXPECTED_SCHEMA=11`）；每次完成新版审计后需同步该基线（详见下文「远端部署状态」）。
 
@@ -93,7 +95,7 @@ CPA 仓库 `AGENTS.md` 声称 `/v0/management` 已废弃——那**仅针对内�
 
 ### 升级新版 CPA 时的审计项
 
-0. **SDK 依赖**：本插件依赖 `github.com/router-for-me/CLIProxyAPI/v8`（当前 `v8.1.8`），仅引入 `sdk/pluginabi`。注意 v8.0.77 起该包改用 `github.com/MoeForge/moego/json`（带来一个间接依赖，产物增大 ~0.3MB），其序列化结果经验证与标准库一致。ABI 版本、RPC 方法名、信封结构均取自该包常量，不再手写字符串。升级 CPA 基线时执行 `go get github.com/router-for-me/CLIProxyAPI/v8@<新版本> && go mod tidy`，并用 `sdk_test.go` 的线格式测试确认信封输出未变。
+0. **SDK 依赖**：本插件依赖 `github.com/router-for-me/CLIProxyAPI/v8`（当前 `v8.1.15`），仅引入 `sdk/pluginabi`。注意 v8.0.77 起该包改用 `github.com/MoeForge/moego/json`（带来一个间接依赖，产物增大 ~0.3MB），其序列化结果经验证与标准库一致。ABI 版本、RPC 方法名、信封结构均取自该包常量，不再手写字符串。升级 CPA 基线时执行 `go get github.com/router-for-me/CLIProxyAPI/v8@<新版本> && go mod tidy`，并用 `sdk_test.go` 的线格式测试确认信封输出未变。
 1. `sdk/pluginabi/types.go`：核对 `ABIVersion`（当前 1）与 `SchemaVersion`（当前 11；本插件声明 6，官方明确保留旧版本语义，`RawManagementResponse` 阈值仍为 6）是否变化；若变化需同步 `main.go` 的 `cliproxy_plugin_init` 与 `registrationPayload`
 2. `internal/pluginhost/loader_*.go`：核对 C ABI 结构体与 `cliproxy_plugin_init` 符号名是否变化
 3. `internal/pluginhost/rpc_schema.go`：核对方法名（`plugin.register` / `management.register` / `management.handle` / `host.http.*`）与 JSON 字段名（rpc 外壳小写 tag、pluginapi 结构体大写无 tag）是否变化
@@ -104,7 +106,7 @@ CPA 仓库 `AGENTS.md` 声称 `/v0/management` 已废弃——那**仅针对内�
 
 - `host.http.do` 的请求体**没有 timeout 字段**，`timeout_ms` 会被宿主静默忽略。真实超时依赖 `host.http.operation_open` + 请求携带 `operation_id` + 超时后 `host.http.cancel`（已在 `hostbridge.go` 实现，旧版宿主自动降级为不可取消请求）
 - `plugin.quiesce` 已显式处理（返回空成功信封）；即使不处理，宿主对含 "unknown method" 的错误信封也仅记 Debug 日志（`host.go` 的 `quiesceUnsupported`）
-- `plugin.shutdown` 常量已加入 ABI（`MethodPluginShutdown`），但宿主（`v8.1.8` 复核）仍无任何调用点，仅调用原生 `cliproxyPluginShutdown` 符号；插件已返回空成功信封做前向兼容
+- `plugin.shutdown` 常量已加入 ABI（`MethodPluginShutdown`），但宿主（`v8.1.8` 与 `v8.1.15` 均复核）仍无任何调用点，仅调用原生 `cliproxyPluginShutdown` 符号；插件已返回空成功信封做前向兼容
 - 动态库卸载时宿主不 `dlclose`（Go c-shared 运行时不安全），仅逻辑断开并调用原生 shutdown；热重载使用 shadow 副本，替换源文件不受影响
 
 ## 功能实现要点
@@ -112,6 +114,7 @@ CPA 仓库 `AGENTS.md` 声称 `/v0/management` 已废弃——那**仅针对内�
 ### 供应商查询
 - 全部供应商查询在 `runQuotaQueries` 内各自 goroutine 并行，条目顺序固定为 glm → deepseek → opencode-go → opencode-zen → trae。
 - OpenCode：`opencode_api_key` 同时查询 Go 套餐用量与 Zen 账户余额（MicroCents ÷ 1e8 = 美元）。
+- OpenCode Go 退订（或订阅到期后残留空记录）不是查询故障：`/zen/go/v1/usage` 返回 `403 + EntitlementError`，或 200 但三个窗口全零/无 `resetsAt`。这两种情况经 `balance.IsOpenCodeGoEntitlement` / `balance.ErrOpenCodeNoUsageData` 识别后，**不写进 `report.Errors`**，改为一条 `Notice: true` 的信息态条目（`balance.OpenCodeGoNotSubscribedEntries`），面板用 `.quota-row.notice` 虚线灰底 + `status-badge muted` 展示，Zen 余额卡片不受影响。只有非 Entitlement 的 403（如 Cloudflare 拦截页）和真实网络/鉴权故障才进入错误区——`UpstreamError.Body` 保存响应体副本正是为了做这个区分，判断条件必须同时满足「403」与「响应体含 `EntitlementError`」。
 - Trae Enterprise：`trae_console_email` + `trae_console_password` 登录 `POST /trae/gtm/tob/api/v1/account/login`，从 `Set-Cookie` 提取 `X-Cloudide-Tob-Session`，按 base URL + 邮箱缓存在进程内存；HTTP 401/403 或业务码 30010/30011/30017 时清除缓存并重登一次。
 - Trae 只展示在役企业模型：控制台对停用/历史轮换模型返回 1 个单位（10,000 tokens）的占位额度，插件跳过 `token_quota < 2` 的条目；卡片展示 `config_name`，与 trae-cliproxyapi 的已发布模型集合一致。成员账号的用量位于 `user_usage_list[].model_usage_detail_list`（仅 `config_source=2`），跨用户累加。
 
@@ -125,7 +128,7 @@ CPA 仓库 `AGENTS.md` 声称 `/v0/management` 已废弃——那**仅针对内�
 
 ### 部署前提：必须使用启用插件的 CPA 构建
 
-官方 `v8.1.8` Release 说明明确：
+官方 `v8.1.8`（`v8.1.15` 复核一致）Release 说明明确：
 
 - 默认 Linux 产物（`CLIProxyAPI_<version>_linux_<arch>.tar.gz`）**支持动态库插件**，且以 **GLIBC 2.17** 为基线编译——与本插件 glibc 2.17 构建目标一致。
 - `_no-plugin` 变体（面向 musl/OpenWrt 等）**不支持动态库插件**；FreeBSD arm64 产物同样不支持。

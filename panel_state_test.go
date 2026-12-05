@@ -1,0 +1,72 @@
+package main
+
+import (
+	"regexp"
+	"strings"
+	"testing"
+)
+
+// emptyStatePattern 匹配空状态节点的当前文本。
+var emptyStatePattern = regexp.MustCompile(`(?s)<div\s+id="empty-state"[^>]*>(.*?)</div>`)
+
+// TestPanelEmptyStateTextIsNotLoading 锁定空状态文案：
+// 空状态表示「查询成功但没有可展示条目」，不能写成「正在获取数据...」——
+// 否则查询失败时页面会同时出现加载提示和错误提示，看起来像卡住。
+func TestPanelEmptyStateTextIsNotLoading(t *testing.T) {
+	page := readPanel(t)
+	match := emptyStatePattern.FindStringSubmatch(page)
+	if match == nil {
+		t.Fatal("找不到 #empty-state 节点；若重构了面板结构，请同步更新本测试")
+	}
+	text := strings.TrimSpace(match[1])
+	if text == "" {
+		t.Fatal("#empty-state 不能为空：加载中与空结果必须由不同文案区分")
+	}
+	for _, forbidden := range []string{"正在获取", "加载中", "Loading"} {
+		if strings.Contains(text, forbidden) {
+			t.Errorf("#empty-state 的静态文案不应是加载提示（%q），得到 %q", forbidden, text)
+		}
+	}
+	if !strings.Contains(text, "暂无") {
+		t.Errorf("#empty-state 应说明没有可展示的数据，得到 %q", text)
+	}
+	// 加载提示只允许出现在脚本里，并且必须由 refresh() 写完后再撤掉。
+	if !strings.Contains(page, "正在获取数据...") {
+		t.Error("脚本里应保留加载提示文案，供 refresh() 在请求期间显示")
+	}
+	if !strings.Contains(page, "hint.style.display = 'none'") {
+		t.Error("refresh() 必须在请求结束（成功或失败）后撤掉加载提示")
+	}
+}
+
+// TestPanelRendersNoticeEntries 锁定退订信息态条目的渲染方式：
+// 条目带 notice 时必须走灰色样式且不画进度条，badge 显示「未订阅」而不是告警色。
+func TestPanelRendersNoticeEntries(t *testing.T) {
+	page := readPanel(t)
+	checks := []struct {
+		name    string
+		needle  string
+		message string
+	}{
+		{"notice 行样式", "item.notice ? 'quota-row notice' : 'quota-row'", "notice 条目应使用独立的 quota-row notice 样式"},
+		{"notice 灰底样式", ".quota-row.notice", "样式表应定义 .quota-row.notice"},
+		{"notice badge", "badge.className = 'status-badge muted'", "退订时 badge 应使用灰色 muted 样式"},
+		{"notice badge 文案", "badge.textContent = '未订阅'", "退订时 badge 应显示「未订阅」"},
+		{"notice 副标题", "items.some(i => i.notice) ? 'Zen 按量付费' : 'Zen Go Plan'", "退订时副标题应说明按量付费"},
+	}
+	for _, check := range checks {
+		if !strings.Contains(page, check.needle) {
+			t.Errorf("%s：面板缺少 %q", check.message, check.needle)
+		}
+	}
+}
+
+// readPanel 读取经 go:embed 编入动态库的面板页面。
+func readPanel(t *testing.T) string {
+	t.Helper()
+	pageBytes, err := resourceFS.ReadFile("resources/index.html")
+	if err != nil {
+		t.Fatalf("读取面板页面失败: %v", err)
+	}
+	return string(pageBytes)
+}

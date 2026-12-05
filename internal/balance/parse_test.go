@@ -1,6 +1,7 @@
 package balance
 
 import (
+	"errors"
 	"testing"
 	"time"
 )
@@ -201,14 +202,14 @@ func TestParseOpenCodeInvalidResetsAt(t *testing.T) {
 
 func TestParseOpenCodeEmptyData(t *testing.T) {
 	body := []byte(`{"usage": {"rolling": {"status": "ok", "percent": 0, "resetsAt": ""}, "weekly": {"status": "ok", "percent": 0, "resetsAt": ""}, "monthly": {"status": "ok", "percent": 0, "resetsAt": ""}}}`)
-	if _, errParse := ParseOpenCode(body); errParse == nil {
-		t.Fatal("空额度数据应返回错误")
+	if _, errParse := ParseOpenCode(body); !errors.Is(errParse, ErrOpenCodeNoUsageData) {
+		t.Fatalf("空额度数据应返回 ErrOpenCodeNoUsageData，得到 %v", errParse)
 	}
-	if _, errParse := ParseOpenCode([]byte(`{"usage": {}}`)); errParse == nil {
-		t.Fatal("缺失窗口应返回错误")
+	if _, errParse := ParseOpenCode([]byte(`{"usage": {}}`)); !errors.Is(errParse, ErrOpenCodeNoUsageData) {
+		t.Fatalf("缺失窗口应返回 ErrOpenCodeNoUsageData，得到 %v", errParse)
 	}
-	if _, errParse := ParseOpenCode([]byte(`not-json`)); errParse == nil {
-		t.Fatal("非法 JSON 应返回错误")
+	if _, errParse := ParseOpenCode([]byte(`not-json`)); errParse == nil || errors.Is(errParse, ErrOpenCodeNoUsageData) {
+		t.Fatalf("非法 JSON 应返回解析错误而不是「无额度数据」，得到 %v", errParse)
 	}
 }
 
