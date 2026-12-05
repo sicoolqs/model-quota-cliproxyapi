@@ -165,16 +165,16 @@ CPA 仓库 `AGENTS.md` 声称 `/v0/management` 已废弃——那**仅针对内�
 
 > 部署状态**只记录在本节**，不要写进 `AGENTS.local.md`——那里只保存主机地址、账号、密钥等敏感信息，这些内容任何情况下都不得复制到本文件、README、提交或日志中。每次部署后更新本节并注明日期。
 
-截至 2026-11-29：
+截至 2026-12-05：
 
-- **部署方式**：docker-compose。compose 文件 `/root/cli-proxy-api/docker-compose.yaml`，容器名 `cli-proxy-api`，镜像 `eceasy/cli-proxy-api:v8.1.8`。
+- **部署方式**：docker-compose。compose 文件 `/root/cli-proxy-api/docker-compose.yaml`，容器名 `cli-proxy-api`，镜像 `eceasy/cli-proxy-api:v8.1.15`（2026-12-05 复核）。
 - **CPA 配置**：`/root/cli-proxy-api/etc/cli-proxy-api/config.yaml`（容器内挂载为 `/CLIProxyAPI/config.yaml`）。
 - **插件目录**：`/root/cli-proxy-api/volumes/cli-proxy-api/plugins/linux/amd64`。
-- **已部署插件**：`model-quota-cliproxyapi` v0.6.0，内嵌图标构建，`.so` SHA-256 `89e080d944241eaef4120183f244818c4da9cb61a86304135a7acb01f91eafa7`（6,572,920 字节，2026-11-29 22:50 上线；不保留旧名 `model-quota` 的兼容，旧面板路径返回 404 属预期）；同目录还有 `opencode-cliproxyapi` v1.0.1、`trae-cliproxyapi` v0.1.0。面板路径 `/v0/resource/plugins/model-quota-cliproxyapi/panel`。版本号不随构建变化，线上跑的是哪份产物以哈希为准。
+- **已部署插件**：`model-quota-cliproxyapi` v0.6.1，`.so` SHA-256 `15dfdbf4cc388417eb036ff416a6b67b7d45d38e6df62fd0ae91396e7e71058e`（6,576,696 字节，2026-12-05 13:56 上线，重启耗时 13s）；同目录还有 `opencode-cliproxyapi` v1.0.2、`trae-cliproxyapi` v0.1.0。面板路径 `/v0/resource/plugins/model-quota-cliproxyapi/panel`。版本号随发版手工更新（本版起为 0.6.1），线上跑的是哪份产物仍以哈希为准。
 - **重启**：`docker restart cli-proxy-api`；要让 compose 环境变量变更生效，用 `cd /root/cli-proxy-api && docker-compose up -d`（docker-compose v5.5.1 可用）。
-- **自动升级**：`/root/cli-proxy-api/scripts/cpa-auto-update.sh`（cron 每日 04:00；日志在 `scripts/logs/`，状态在 `scripts/state/state.json`）。ABI 守卫基线在同目录 `cpa-auto-update.env`（`EXPECTED_ABI=1`、`EXPECTED_SCHEMA=11`，对应 CPA v8.1.8 审计结果）；后续 schema 变化会再次要求人工审计。
+- **自动升级**：`/root/cli-proxy-api/scripts/cpa-auto-update.sh`（cron 每日 04:00；日志在 `scripts/logs/`，状态在 `scripts/state/state.json`）。ABI 守卫基线在同目录 `cpa-auto-update.env`（`EXPECTED_ABI=1`、`EXPECTED_SCHEMA=11`）；v8.1.15 审计后确认无需调整。
 - **密钥**：`CPA_PLUGIN_SECRET_KEY` 在 compose 的 `environment` 中注入，无需重复添加；`trae_console_password` 保存为 `enc:v1:` 密文，更换密码时用同一密钥重新加密（密钥见 `AGENTS.local.md`）：`printf '%s' '新密码' | CPA_PLUGIN_SECRET_KEY='<密钥>' go run ./cmd/secretbox encrypt`。
-- **备份**：临时备份命名 `*.bak-<时间戳>`，验证通过后即删除；截至 2026-11-29 服务器上没有备份文件。
+- **备份**：临时备份命名 `*.bak-<时间戳>`，验证通过后即删除；截至 2026-12-05 服务器上没有备份文件。
 
 ### 发布流程
 
@@ -203,3 +203,14 @@ SSH 链路偶发超时：第 3–5 步应写成一个在服务器端以 `nohup s
 - **验证**：三个插件均出现 `plugin registered`（本插件 `version=0.6.0`）；容器内哈希与产物一致；`.shadow/cliproxy-plugin-model-quota-cliproxyapi-89e080d944241eaef4120183f244818c.so`；面板 HTTP 200；启动告警与上一次启动类型相同，本插件无告警。管理接口的 `logo` 字段需要明文管理密钥，没有在远端直接读取；同一份产物已在本地 CPA v8.1.8 上验证。
 - **收尾**：临时备份与 `/tmp` 下的发布脚本已删除。
 - **回滚**：在原仓库目录从提交 `400f748` 重建上一版，按「发布流程」替换并重启，以重建后的实际哈希为准；只回退插件列表图标。`7230b97` 推送后仓库根目录不再有 `logo.svg`，上一版引用的外链图标会 404，回滚后插件列表回落为通用图标。
+
+### 发布记录：OpenCode 退订信息态（2026-12-05 13:56）
+
+- **变更**：线上 `.so` 由 `89e080d944241eaef4120183f244818c4da9cb61a86304135a7acb01f91eafa7`（v0.6.0，6,572,920 字节）更新为 `15dfdbf4cc388417eb036ff416a6b67b7d45d38e6df62fd0ae91396e7e71058e`（v0.6.1，6,576,696 字节）。
+- **内容**：OpenCode Go 退订（403 + `EntitlementError`）与订阅到期后的空记录改为灰色「未订阅」信息条目，不再写入 `report.Errors`；面板空状态不再显示「正在获取数据...」；SDK 基线升至 CPA `v8.1.15`（`pluginabi` 与 v8.1.8 逐字节一致）。
+- **源码**：由提交 `24bbc4e` 构建，同日在原仓库目录从该提交重建，哈希与线上一致。
+- **预检**：**按用户明确要求跳过静默窗口检查**（此前脚本因客户端空闲 keep-alive 长连接导致 `:8317` 已建立连接数长期为 1、静默窗口始终不成立而卡住）。这是对本节流程第 3 步的一次性豁免，后续发布仍应先尝试取得静默窗口。
+- **过程**：13:56:13 备份并原子替换，13:56:26 HTTP 就绪，不可用约 13 秒。
+- **验证**：三个插件均出现 `plugin registered`（本插件 `version=0.6.1`）；容器内哈希与产物一致；`.shadow/cliproxy-plugin-model-quota-cliproxyapi-15dfdbf4cc388417eb036ff416a6b67b.so`；面板 HTTP 200（34,674 字节，含「暂无可展示的额度数据」与 `quota-row.notice` / `status-badge muted` 新样式）；重启后无本插件相关 `[warn]`/`[error]`。
+- **收尾**：临时备份、服务器端发布脚本、本机临时脚本均已删除；服务器上没有 `*.bak-*` 残留。
+- **回滚**：从提交 `24bbc4e` 的父提交 `4859b32` 构建 v0.6.0，按「发布流程」替换并重启；或直接用 `git revert 24bbc4e`。
