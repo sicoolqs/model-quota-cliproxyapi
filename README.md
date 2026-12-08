@@ -50,7 +50,7 @@
 
 #### 方式二：手动离线安装
 
-1. 从 [Releases](https://github.com/sicoolqs/model-quota-cliproxyapi/releases) 下载适合您操作系统的 ZIP 压缩包（如 `model-quota-cliproxyapi_0.6.1_windows_amd64.zip`）。
+1. 从 [Releases](https://github.com/sicoolqs/model-quota-cliproxyapi/releases) 下载适合您操作系统的 ZIP 压缩包（如 `model-quota-cliproxyapi_0.6.2_windows_amd64.zip`）。
 2. 解压并将动态库（Windows 为 `model-quota-cliproxyapi.dll`，Linux 为 `model-quota-cliproxyapi.so`，macOS 为 `model-quota-cliproxyapi.dylib`）放入内核的 `plugins/<GOOS>/<GOARCH>/` 或 `plugins/` 目录。
 
    **实际部署目录示例**（按您的运行环境任选其一）：

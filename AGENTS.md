@@ -75,7 +75,9 @@ git push origin main
 
 ## CPA 版本适配与升级检查清单
 
-本插件基于 CLIProxyAPI v8 插件体系（最近合规审计：2026-12-05，基线 `v8.1.15`；历次审计：2026-11-27 `v8.1.8` / `dbe641f`、2026-11-21 `v8.0.80` / `f5c5681`、2026-11-18 `a5e8f69`/v8.0.77、2026-11-14 `1aaf56b`、2026-11-04 `01b24f1`、2026-11-02 `f7331b5`、2026-10-31 `dbb7062`、2026-10-19 `2422c6b` / v8.0.32）。适配新版 CPA 时按本清单重跑合规审计。
+本插件基于 CLIProxyAPI v8 插件体系（最近合规审计：2026-12-08，基线 `v8.1.18`；历次审计：2026-12-05 `v8.1.15`、2026-11-27 `v8.1.8` / `dbe641f`、2026-11-21 `v8.0.80` / `f5c5681`、2026-11-18 `a5e8f69`/v8.0.77、2026-11-14 `1aaf56b`、2026-11-04 `01b24f1`、2026-11-02 `f7331b5`、2026-10-31 `dbb7062`、2026-10-19 `2422c6b` / v8.0.32）。适配新版 CPA 时按本清单重跑合规审计。
+
+**2026-12-08（v8.1.18）审计结论**：`ABIVersion` 仍为 1；`SchemaVersionRawManagementResponse` 仍为 6；`SchemaVersion` 升至 **12**。v12 的全部新增内容都是可选的 compaction 能力——`capabilities.compaction_provider`、方法 `compaction.compact` / `compaction.seal` / `compaction.expand`，以及 `model.route` 请求附带 `Alt`——本插件一个都不用，继续声明 6 正确。宿主侧改动同样只落在 executor 流式路径：`pluginhost/compaction.go` 与 `adapters_executors_compaction.go` 为新增文件，`rpc_schema.go` 增加 `CompactionProvider` 能力位与 `rpcExecutorStreamResponse.UsageMeasurements`，`host.go` 仅在 `validPlugin` 里多判一个 `CompactionProvider != nil`（放宽校验），`host_callbacks.go` / `stream_bridge.go` 的改动是 executor 的 stream emit/close 归属与 usage measurement 投递。管理 API 完全未变：`pluginhost/management.go`、`loader_unix.go`、`http_bridge.go`、`api/server_management.go`、`handlers/management/plugins.go` 逐字节一致，`/v0/resource/plugins` 与 `/v0/management` 路由及鉴权白名单不变。本插件不 import `sdk/pluginapi`，也不声明 compaction/executor 能力，**无需任何代码改造**。SDK 依赖已升级至 `v8.1.18`（实测 `go get` + `go mod tidy` + `CGO_ENABLED=1 go test ./...` 全绿、c-shared 交叉编译通过，零代码改动），`cpa-auto-update.env` 的 `EXPECTED_ABI=1` / `EXPECTED_SCHEMA=11` **无需调整**（ABI 未变；schema 12 的新增能力全部可选）。
 
 **2026-12-05（v8.1.15）审计结论**：自 `v8.1.8` 起 `sdk/pluginabi/types.go` **逐字节未变**（`ABIVersion=1`、`SchemaVersion=11`、`SchemaVersionRawManagementResponse=6` 均不变），`loader_unix.go` 预检流程、`pluginhost/management.go`（`/v0/resource/plugins` 与 `/v0/management`）、`host.go`、`http_bridge.go`、`rpc_schema.go`、`api/server_management.go` 及插件路由鉴权白名单全部一致，**无需任何改造**。`v8.1.9`–`v8.1.15` 的插件相关改动集中在流式 executor（post-terminal SSE/WS 投递、`scheduler.pick.cancel`、`host.context.*`、executor usage 记账）与 `sdk/pluginapi`（`ModelInfo.SupportsDecisions`、`SchedulerPickResponse.Reject*`），本插件不 import `sdk/pluginapi`、也不声明这些能力，继续声明 6 正确。SDK 依赖已升级至 `v8.1.15`（实测 `go get` + `go mod tidy` + `CGO_ENABLED=1 go test ./...` 全绿，零代码改动），`cpa-auto-update.env` 的 `EXPECTED_ABI=1` / `EXPECTED_SCHEMA=11` **无需调整**。
 
@@ -95,8 +97,8 @@ CPA 仓库 `AGENTS.md` 声称 `/v0/management` 已废弃——那**仅针对内�
 
 ### 升级新版 CPA 时的审计项
 
-0. **SDK 依赖**：本插件依赖 `github.com/router-for-me/CLIProxyAPI/v8`（当前 `v8.1.15`），仅引入 `sdk/pluginabi`。注意 v8.0.77 起该包改用 `github.com/MoeForge/moego/json`（带来一个间接依赖，产物增大 ~0.3MB），其序列化结果经验证与标准库一致。ABI 版本、RPC 方法名、信封结构均取自该包常量，不再手写字符串。升级 CPA 基线时执行 `go get github.com/router-for-me/CLIProxyAPI/v8@<新版本> && go mod tidy`，并用 `sdk_test.go` 的线格式测试确认信封输出未变。
-1. `sdk/pluginabi/types.go`：核对 `ABIVersion`（当前 1）与 `SchemaVersion`（当前 11；本插件声明 6，官方明确保留旧版本语义，`RawManagementResponse` 阈值仍为 6）是否变化；若变化需同步 `main.go` 的 `cliproxy_plugin_init` 与 `registrationPayload`
+0. **SDK 依赖**：本插件依赖 `github.com/router-for-me/CLIProxyAPI/v8`（当前 `v8.1.18`），仅引入 `sdk/pluginabi`。注意 v8.0.77 起该包改用 `github.com/MoeForge/moego/json`（带来一个间接依赖，产物增大 ~0.3MB），其序列化结果经验证与标准库一致。ABI 版本、RPC 方法名、信封结构均取自该包常量，不再手写字符串。升级 CPA 基线时执行 `go get github.com/router-for-me/CLIProxyAPI/v8@<新版本> && go mod tidy`，并用 `sdk_test.go` 的线格式测试确认信封输出未变。
+1. `sdk/pluginabi/types.go`：核对 `ABIVersion`（当前 1）与 `SchemaVersion`（当前 12；本插件声明 6，官方明确保留旧版本语义，`RawManagementResponse` 阈值仍为 6）是否变化；若变化需同步 `main.go` 的 `cliproxy_plugin_init` 与 `registrationPayload`
 2. `internal/pluginhost/loader_*.go`：核对 C ABI 结构体与 `cliproxy_plugin_init` 符号名是否变化
 3. `internal/pluginhost/rpc_schema.go`：核对方法名（`plugin.register` / `management.register` / `management.handle` / `host.http.*`）与 JSON 字段名（rpc 外壳小写 tag、pluginapi 结构体大写无 tag）是否变化
 4. `internal/api/server_management.go`：确认插件路由的挂载与鉴权方式是否迁移
@@ -106,7 +108,7 @@ CPA 仓库 `AGENTS.md` 声称 `/v0/management` 已废弃——那**仅针对内�
 
 - `host.http.do` 的请求体**没有 timeout 字段**，`timeout_ms` 会被宿主静默忽略。真实超时依赖 `host.http.operation_open` + 请求携带 `operation_id` + 超时后 `host.http.cancel`（已在 `hostbridge.go` 实现，旧版宿主自动降级为不可取消请求）
 - `plugin.quiesce` 已显式处理（返回空成功信封）；即使不处理，宿主对含 "unknown method" 的错误信封也仅记 Debug 日志（`host.go` 的 `quiesceUnsupported`）
-- `plugin.shutdown` 常量已加入 ABI（`MethodPluginShutdown`），但宿主（`v8.1.8` 与 `v8.1.15` 均复核）仍无任何调用点，仅调用原生 `cliproxyPluginShutdown` 符号；插件已返回空成功信封做前向兼容
+- `plugin.shutdown` 常量已加入 ABI（`MethodPluginShutdown`），但宿主（`v8.1.8`、`v8.1.15`、`v8.1.18` 均复核）仍无任何调用点，仅调用原生 `cliproxyPluginShutdown` 符号；插件已返回空成功信封做前向兼容
 - 动态库卸载时宿主不 `dlclose`（Go c-shared 运行时不安全），仅逻辑断开并调用原生 shutdown；热重载使用 shadow 副本，替换源文件不受影响
 
 ## 功能实现要点
@@ -172,7 +174,7 @@ CPA 仓库 `AGENTS.md` 声称 `/v0/management` 已废弃——那**仅针对内�
 - **插件目录**：`/root/cli-proxy-api/volumes/cli-proxy-api/plugins/linux/amd64`。
 - **已部署插件**：`model-quota-cliproxyapi` v0.6.1，`.so` SHA-256 `15dfdbf4cc388417eb036ff416a6b67b7d45d38e6df62fd0ae91396e7e71058e`（6,576,696 字节，2026-12-05 13:56 上线，重启耗时 13s）；同目录还有 `opencode-cliproxyapi` v1.0.2、`trae-cliproxyapi` v0.1.0。面板路径 `/v0/resource/plugins/model-quota-cliproxyapi/panel`。版本号随发版手工更新（本版起为 0.6.1），线上跑的是哪份产物仍以哈希为准。
 - **重启**：`docker restart cli-proxy-api`；要让 compose 环境变量变更生效，用 `cd /root/cli-proxy-api && docker-compose up -d`（docker-compose v5.5.1 可用）。
-- **自动升级**：`/root/cli-proxy-api/scripts/cpa-auto-update.sh`（cron 每日 04:00；日志在 `scripts/logs/`，状态在 `scripts/state/state.json`）。ABI 守卫基线在同目录 `cpa-auto-update.env`（`EXPECTED_ABI=1`、`EXPECTED_SCHEMA=11`）；v8.1.15 审计后确认无需调整。
+- **自动升级**：`/root/cli-proxy-api/scripts/cpa-auto-update.sh`（cron 每日 04:00；日志在 `scripts/logs/`，状态在 `scripts/state/state.json`）。ABI 守卫基线在同目录 `cpa-auto-update.env`（`EXPECTED_ABI=1`、`EXPECTED_SCHEMA=11`）；v8.1.15 与 v8.1.18 审计后均确认无需调整。
 - **密钥**：`CPA_PLUGIN_SECRET_KEY` 在 compose 的 `environment` 中注入，无需重复添加；`trae_console_password` 保存为 `enc:v1:` 密文，更换密码时用同一密钥重新加密（密钥见 `AGENTS.local.md`）：`printf '%s' '新密码' | CPA_PLUGIN_SECRET_KEY='<密钥>' go run ./cmd/secretbox encrypt`。
 - **备份**：临时备份命名 `*.bak-<时间戳>`，验证通过后即删除；截至 2026-12-05 服务器上没有备份文件。
 
