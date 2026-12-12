@@ -75,7 +75,9 @@ git push origin main
 
 ## CPA 版本适配与升级检查清单
 
-本插件基于 CLIProxyAPI v8 插件体系（最近合规审计：2026-12-08，基线 `v8.1.18`；历次审计：2026-12-05 `v8.1.15`、2026-11-27 `v8.1.8` / `dbe641f`、2026-11-21 `v8.0.80` / `f5c5681`、2026-11-18 `a5e8f69`/v8.0.77、2026-11-14 `1aaf56b`、2026-11-04 `01b24f1`、2026-11-02 `f7331b5`、2026-10-31 `dbb7062`、2026-10-19 `2422c6b` / v8.0.32）。适配新版 CPA 时按本清单重跑合规审计。
+本插件基于 CLIProxyAPI v8 插件体系（最近合规审计：2026-12-12，基线 `v8.1.22`；历次审计：2026-12-08 `v8.1.18`、2026-12-05 `v8.1.15`、2026-11-27 `v8.1.8` / `dbe641f`、2026-11-21 `v8.0.80` / `f5c5681`、2026-11-18 `a5e8f69`/v8.0.77、2026-11-14 `1aaf56b`、2026-11-04 `01b24f1`、2026-11-02 `f7331b5`、2026-10-31 `dbb7062`、2026-10-19 `2422c6b` / v8.0.32）。适配新版 CPA 时按本清单重跑合规审计。
+
+**2026-12-12（v8.1.22）审计结论**：`ABIVersion` 仍为 1；`SchemaVersionRawManagementResponse` 仍为 6；`SchemaVersion` 升至 **13**。v13 的全部新增内容仍是可选能力——`capabilities.response_interceptor_omit_request_bodies` 与 `stream_chunk_omit_request_bodies_on_header_init`（commit `fbd0bc92f`，PR #8981），让响应拦截器与流式 chunk 拦截器可选择不收 `OriginalRequest` / `RequestBody`；未声明该能力的插件（含本插件）行为完全不变。`v8.1.19`–`v8.1.22` 的其余改动均不涉及插件宿主：`9e3ef93d1`（v8 model definitions 纳入 OAuth 插件候选）只改 `registry/model_registry.go`、`handlers/management/model_definitions.go` 与 `sdk/cliproxy` 的模型候选登记链路，`8aaf875c8`（Google AI Ultra 登录）只加 OAuth 路由，`d8981c87e`（Meta HTTP/1.1 transport）只影响 `server_reload.go`，其余是 Claude/Codex 上游修复。宿主逐文件 blob 校验（v8.1.18 → v8.1.22）确认 `management.go`、`loader_unix.go`、`loader_windows.go`、`host.go`、`http_bridge.go`、`http_operation_bridge.go`、`host_callbacks.go`、`shadow.go` / `shadow_unix.go`、`platform.go`、`snapshot.go`、`stream_bridge.go`、`quota_provider.go`、`api/server.go`、`api/server_management.go`、`api/server_management_v8.go`、`api/mux_listener.go`、`handlers/management/plugins.go` 均未变；仅 `rpc_schema.go` 新增两个能力位、`rpc_client.go` 透传之、`adapters_interceptors.go` 与 `sdk/api/handlers` 实现拦截器请求体裁剪。`pluginabi` 的 RPC 方法名常量集合不变（types.go 仅 +14/-1，全部是 v13 注释、两个常量与 `SchemaVersion` 取值）。本插件不声明 capabilities、不注册 response/stream 拦截器，**无需任何代码改造**。SDK 依赖已升级至 `v8.1.22`（实测 `go get` + `go mod tidy` + `CGO_ENABLED=1 go test ./...` 全绿，zig glibc 2.17 交叉编译通过，零代码改动），`cpa-auto-update.env` 的 `EXPECTED_ABI=1` / `EXPECTED_SCHEMA=11` **无需调整**（ABI 未变；schema 13 的新增能力全部可选）。
 
 **2026-12-08（v8.1.18）审计结论**：`ABIVersion` 仍为 1；`SchemaVersionRawManagementResponse` 仍为 6；`SchemaVersion` 升至 **12**。v12 的全部新增内容都是可选的 compaction 能力——`capabilities.compaction_provider`、方法 `compaction.compact` / `compaction.seal` / `compaction.expand`，以及 `model.route` 请求附带 `Alt`——本插件一个都不用，继续声明 6 正确。宿主侧改动同样只落在 executor 流式路径：`pluginhost/compaction.go` 与 `adapters_executors_compaction.go` 为新增文件，`rpc_schema.go` 增加 `CompactionProvider` 能力位与 `rpcExecutorStreamResponse.UsageMeasurements`，`host.go` 仅在 `validPlugin` 里多判一个 `CompactionProvider != nil`（放宽校验），`host_callbacks.go` / `stream_bridge.go` 的改动是 executor 的 stream emit/close 归属与 usage measurement 投递。管理 API 完全未变：`pluginhost/management.go`、`loader_unix.go`、`http_bridge.go`、`api/server_management.go`、`handlers/management/plugins.go` 逐字节一致，`/v0/resource/plugins` 与 `/v0/management` 路由及鉴权白名单不变。本插件不 import `sdk/pluginapi`，也不声明 compaction/executor 能力，**无需任何代码改造**。SDK 依赖已升级至 `v8.1.18`（实测 `go get` + `go mod tidy` + `CGO_ENABLED=1 go test ./...` 全绿、c-shared 交叉编译通过，零代码改动），`cpa-auto-update.env` 的 `EXPECTED_ABI=1` / `EXPECTED_SCHEMA=11` **无需调整**（ABI 未变；schema 12 的新增能力全部可选）。
 
@@ -97,8 +99,8 @@ CPA 仓库 `AGENTS.md` 声称 `/v0/management` 已废弃——那**仅针对内�
 
 ### 升级新版 CPA 时的审计项
 
-0. **SDK 依赖**：本插件依赖 `github.com/router-for-me/CLIProxyAPI/v8`（当前 `v8.1.18`），仅引入 `sdk/pluginabi`。注意 v8.0.77 起该包改用 `github.com/MoeForge/moego/json`（带来一个间接依赖，产物增大 ~0.3MB），其序列化结果经验证与标准库一致。ABI 版本、RPC 方法名、信封结构均取自该包常量，不再手写字符串。升级 CPA 基线时执行 `go get github.com/router-for-me/CLIProxyAPI/v8@<新版本> && go mod tidy`，并用 `sdk_test.go` 的线格式测试确认信封输出未变。
-1. `sdk/pluginabi/types.go`：核对 `ABIVersion`（当前 1）与 `SchemaVersion`（当前 12；本插件声明 6，官方明确保留旧版本语义，`RawManagementResponse` 阈值仍为 6）是否变化；若变化需同步 `main.go` 的 `cliproxy_plugin_init` 与 `registrationPayload`
+0. **SDK 依赖**：本插件依赖 `github.com/router-for-me/CLIProxyAPI/v8`（当前 `v8.1.22`），仅引入 `sdk/pluginabi`。注意 v8.0.77 起该包改用 `github.com/MoeForge/moego/json`（带来一个间接依赖，产物增大 ~0.3MB），其序列化结果经验证与标准库一致。ABI 版本、RPC 方法名、信封结构均取自该包常量，不再手写字符串。升级 CPA 基线时执行 `go get github.com/router-for-me/CLIProxyAPI/v8@<新版本> && go mod tidy`，并用 `sdk_test.go` 的线格式测试确认信封输出未变。
+1. `sdk/pluginabi/types.go`：核对 `ABIVersion`（当前 1）与 `SchemaVersion`（当前 13；本插件声明 6，官方明确保留旧版本语义，`RawManagementResponse` 阈值仍为 6）是否变化；若变化需同步 `main.go` 的 `cliproxy_plugin_init` 与 `registrationPayload`
 2. `internal/pluginhost/loader_*.go`：核对 C ABI 结构体与 `cliproxy_plugin_init` 符号名是否变化
 3. `internal/pluginhost/rpc_schema.go`：核对方法名（`plugin.register` / `management.register` / `management.handle` / `host.http.*`）与 JSON 字段名（rpc 外壳小写 tag、pluginapi 结构体大写无 tag）是否变化
 4. `internal/api/server_management.go`：确认插件路由的挂载与鉴权方式是否迁移
@@ -108,7 +110,7 @@ CPA 仓库 `AGENTS.md` 声称 `/v0/management` 已废弃——那**仅针对内�
 
 - `host.http.do` 的请求体**没有 timeout 字段**，`timeout_ms` 会被宿主静默忽略。真实超时依赖 `host.http.operation_open` + 请求携带 `operation_id` + 超时后 `host.http.cancel`（已在 `hostbridge.go` 实现，旧版宿主自动降级为不可取消请求）
 - `plugin.quiesce` 已显式处理（返回空成功信封）；即使不处理，宿主对含 "unknown method" 的错误信封也仅记 Debug 日志（`host.go` 的 `quiesceUnsupported`）
-- `plugin.shutdown` 常量已加入 ABI（`MethodPluginShutdown`），但宿主（`v8.1.8`、`v8.1.15`、`v8.1.18` 均复核）仍无任何调用点，仅调用原生 `cliproxyPluginShutdown` 符号；插件已返回空成功信封做前向兼容
+- `plugin.shutdown` 常量已加入 ABI（`MethodPluginShutdown`），但宿主（`v8.1.8`、`v8.1.15`、`v8.1.18`、`v8.1.22` 均复核）仍无任何调用点，仅调用原生 `cliproxyPluginShutdown` 符号；插件已返回空成功信封做前向兼容
 - 动态库卸载时宿主不 `dlclose`（Go c-shared 运行时不安全），仅逻辑断开并调用原生 shutdown；热重载使用 shadow 副本，替换源文件不受影响
 
 ## 功能实现要点
@@ -130,7 +132,7 @@ CPA 仓库 `AGENTS.md` 声称 `/v0/management` 已废弃——那**仅针对内�
 
 ### 部署前提：必须使用启用插件的 CPA 构建
 
-官方 `v8.1.8`（`v8.1.15` 复核一致）Release 说明明确：
+官方 `v8.1.22`（`v8.1.8` 起措辞一致，`v8.1.15` / `v8.1.18` 复核一致）Release 说明明确：
 
 - 默认 Linux 产物（`CLIProxyAPI_<version>_linux_<arch>.tar.gz`）**支持动态库插件**，且以 **GLIBC 2.17** 为基线编译——与本插件 glibc 2.17 构建目标一致。
 - `_no-plugin` 变体（面向 musl/OpenWrt 等）**不支持动态库插件**；FreeBSD arm64 产物同样不支持。
@@ -175,7 +177,7 @@ CPA 仓库 `AGENTS.md` 声称 `/v0/management` 已废弃——那**仅针对内�
 - **已部署插件**：`model-quota-cliproxyapi` v0.6.2（SDK 基线 v8.1.18），`.so` SHA-256 `1634552fe6453b1e47c48cc2005ba311c3634611efadabed5caaaeb1e458f770`（6,576,696 字节，2026-12-08 16:22 上线，重启耗时 13s）；同目录还有 `opencode-cliproxyapi` v1.0.3、`trae-cliproxyapi` v0.1.0。面板路径 `/v0/resource/plugins/model-quota-cliproxyapi/panel`。版本号随发版手工更新，线上跑的是哪份产物仍以哈希为准。
 - **注意**：插件目录里有一个 `opencode-cliproxyapi.so.bak-1.0.2`，是**自动升级脚本**留下的备份，不属于本插件的发布产物，不要当作残留清理掉（除非确认自动升级已完成验证）。
 - **重启**：`docker restart cli-proxy-api`；要让 compose 环境变量变更生效，用 `cd /root/cli-proxy-api && docker-compose up -d`（docker-compose v5.5.1 可用）。
-- **自动升级**：`/root/cli-proxy-api/scripts/cpa-auto-update.sh`（cron 每日 04:00；日志在 `scripts/logs/`，状态在 `scripts/state/state.json`）。ABI 守卫基线在同目录 `cpa-auto-update.env`（`EXPECTED_ABI=1`、`EXPECTED_SCHEMA=11`）；v8.1.15 与 v8.1.18 审计后均确认无需调整（v8.1.18 的宿主升级已由该脚本完成）。
+- **自动升级**：`/root/cli-proxy-api/scripts/cpa-auto-update.sh`（cron 每日 04:00；日志在 `scripts/logs/`，状态在 `scripts/state/state.json`）。ABI 守卫基线在同目录 `cpa-auto-update.env`（`EXPECTED_ABI=1`、`EXPECTED_SCHEMA=11`）；v8.1.15、v8.1.18 与 v8.1.22 审计后均确认无需调整（宿主 v8.1.18 的升级已由该脚本完成）。
 - **密钥**：`CPA_PLUGIN_SECRET_KEY` 在 compose 的 `environment` 中注入，无需重复添加；`trae_console_password` 保存为 `enc:v1:` 密文，更换密码时用同一密钥重新加密（密钥见 `AGENTS.local.md`）：`printf '%s' '新密码' | CPA_PLUGIN_SECRET_KEY='<密钥>' go run ./cmd/secretbox encrypt`。
 - **备份**：临时备份命名 `*.bak-<时间戳>`，验证通过后即删除；截至 2026-12-08 本插件的备份已全部清理（目录里剩下的 `opencode-cliproxyapi.so.bak-1.0.2` 属自动升级脚本）。
 

@@ -81,7 +81,7 @@ var resourceFS embed.FS
 
 const (
 	pluginID      = "model-quota-cliproxyapi"
-	pluginVersion = "0.6.2"
+	pluginVersion = "0.6.3"
 	// panelPath 作为静态资源路由注册 (/v0/resource/plugins/model-quota-cliproxyapi/panel)：仅提供无状态静态 UI。
 	// queryPath 作为受保护的管理路由注册 (/v0/management/plugins/model-quota-cliproxyapi/query)：强制要求管理密钥鉴权。
 	queryPath = "/plugins/" + pluginID + "/query"
