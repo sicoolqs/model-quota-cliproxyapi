@@ -164,12 +164,12 @@ CPA 仓库 `AGENTS.md` 声称 `/v0/management` 已废弃——那**仅针对内�
 
 > 部署状态**只记录在本节**，不要写进 `AGENTS.local.md`——那里只保存主机地址、账号、密钥等敏感信息，这些内容任何情况下都不得复制到本文件、README、提交或日志中。每次部署后更新本节并注明日期。
 
-截至 2026-12-12：
+截至 2026-12-13：
 
 - **部署方式**：docker-compose。compose 文件 `/root/cli-proxy-api/docker-compose.yaml`，容器名 `cli-proxy-api`，镜像 `eceasy/cli-proxy-api`（tag 由自动升级脚本推进，本文件不记录具体宿主版本，以 `docker inspect -f '{{.Config.Image}}' cli-proxy-api` 的实际输出为准）。
 - **CPA 配置**：`/root/cli-proxy-api/etc/cli-proxy-api/config.yaml`（容器内挂载为 `/CLIProxyAPI/config.yaml`）。
 - **插件目录**：`/root/cli-proxy-api/volumes/cli-proxy-api/plugins/linux/amd64`。
-- **已部署插件**：`model-quota-cliproxyapi` v0.6.3（SDK 基线 v8.1.22），`.so` SHA-256 `a43cbc038d881b488e696df84ab20ada5d5e839ae2441fff4346d40184d21115`（6,576,696 字节，2026-12-12 10:05:54 替换并重启）；同目录还有 `opencode-cliproxyapi` v1.0.3、`trae-cliproxyapi` v0.1.0。面板路径 `/v0/resource/plugins/model-quota-cliproxyapi/panel`。版本号随发版手工更新，线上跑的是哪份产物仍以哈希为准。
+- **已部署插件**：`model-quota-cliproxyapi` v0.6.4（SDK 基线 v8.1.22），`.so` SHA-256 `94d0005c4218a04b329554057915ec158289904d946fdd6496b589a03193ef70`（6,581,056 字节，2026-12-13 12:38:11 替换并重启）；同目录还有 `opencode-cliproxyapi` v1.0.3、`trae-cliproxyapi` v0.1.0。面板路径 `/v0/resource/plugins/model-quota-cliproxyapi/panel`。版本号随发版手工更新，线上跑的是哪份产物仍以哈希为准。
 - **注意**：插件目录出现 `*.bak-*` 时先确认来源——自动升级脚本留下的备份不属于本插件产物，验证完成前不要当作残留清理。
 - **重启**：`docker restart cli-proxy-api`；要让 compose 环境变量变更生效，用 `cd /root/cli-proxy-api && docker-compose up -d`（docker-compose v5.5.1 可用）。
 - **自动升级**：`/root/cli-proxy-api/scripts/cpa-auto-update.sh`（cron 每日 04:00；日志在 `scripts/logs/`，状态在 `scripts/state/state.json`）。ABI 守卫基线在同目录 `cpa-auto-update.env`（`EXPECTED_ABI=1`、`EXPECTED_SCHEMA=11`）；宿主版本由该脚本推进，以实际部署为准；最近一次审计（v8.1.22）确认该守卫仍无需调整。
@@ -237,3 +237,15 @@ SSH 链路偶发超时：第 3–5 步应写成一个在服务器端以 `nohup s
 - **验证**：三个插件均 `plugin registered`（本插件 `version=0.6.3`）；宿主与容器内哈希均为 `a43cbc03…`；`.shadow/cliproxy-plugin-model-quota-cliproxyapi-a43cbc038d881b488e696df84ab20ada.so`；面板 HTTP 200（34,674 字节）。
 - **收尾**：`*.bak-20261212100554`、服务器端发布脚本与 `/tmp` 临时文件均已删除，插件目录无残留。
 - **回滚**：在提交 `35a2d8d` 的父提交 `6b9b92c` 上构建 v0.6.2（SDK v8.1.18）替换重启；回滚插件基线不影响宿主运行。
+
+### 发布记录：登录单飞与查询单飞 v0.6.4（2026-12-13 12:38）
+
+- **变更**：线上 `.so` 由 `a43cbc038d881b488e696df84ab20ada5d5e839ae2441fff4346d40184d21115`（v0.6.3）更新为 `94d0005c4218a04b329554057915ec158289904d946fdd6496b589a03193ef70`（v0.6.4，6,581,056 字节）。
+- **内容**：Trae 控制台登录键级单飞（`balance/trae.go` 的 `ensureTraeCookie` + `traeLoginGates`，缓存缺失时并发查询串行化登录并共享结果，对齐 trae-cliproxyapi `ensureConsoleCookie`）；管理查询路由在途单飞（`main.go` 的 `querySingleFlight`，并发 `/query` 请求共享同一次在途结果，串行请求仍实时查询）；Trae 测试支持 `-count>1` 重复运行（重置包级 Cookie 缓存）。
+- **源码**：由提交 `2374e40` 构建。
+- **预检**：静默窗口成立——近 10 分钟仅管理面板请求（gin_logger 无代理流量），容器网络命名空间内 `:8317` 已建立连接为 0。
+- **上传**：pscp 对该链路持续连接超时（plink 同期正常），改用 plink stdin 流式传输：本地 gzip+base64（3,487,440 字符文本）→ 远端 `base64 -d | gunzip` 落盘为 `.so.upload`，远端 sha256sum 与本地一致（解码时行尾 `\r` 会触发一条无害的 "invalid input" 告警，产物完整）。
+- **过程**：服务器端 `nohup setsid` 脚本（哈希校验 → 备份 → 权限同步 → 原子替换 → 重启 → 容器 IP 就绪探测 → 注册/版本/容器哈希校验，任一步失败自动回滚）。12:38:11 替换，12:38:12 重启，12:38:22 就绪（约 10 秒），全程零人工干预。
+- **验证**：三个插件均 `plugin registered`（本插件 `version=0.6.4`）；宿主与容器内哈希均为 `94d0005c…`；`.shadow/cliproxy-plugin-model-quota-cliproxyapi-94d0005c4218a04b329554057915ec15.so`；面板 HTTP 200（34,674 字节）；重启后无本插件相关 `[warn]`/`[error]`。
+- **收尾**：`*.bak-20261213123811`、`/tmp/mq-*` 上传/脚本/结果文件均已删除，插件目录无残留（同目录 `opencode-cliproxyapi.so`、`trae-cliproxyapi.so` 未动）。
+- **回滚**：在提交 `2374e40` 的父提交 `87f725f` 上构建 v0.6.3（代码与 `35a2d8d` 一致，仅文档差异），按「发布流程」替换重启。
