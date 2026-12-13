@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -245,5 +247,52 @@ func TestRunQuotaQueriesPartialFailure(t *testing.T) {
 	}
 	if report.Entries[0].Provider != "glm" || report.Entries[1].Provider != "deepseek" {
 		t.Errorf("条目顺序应为 glm → deepseek，得到 %s / %s", report.Entries[0].Provider, report.Entries[1].Provider)
+	}
+}
+
+// TestQuerySingleFlightSharesInflightResult 锁定查询单飞：并发请求共享
+// 同一次在途查询的结果（上游只打一轮）；航班结束后新请求发起新一轮
+// 查询，保持面板数据的实时语义；fn 的错误同样原样传给调用方。
+func TestQuerySingleFlightSharesInflightResult(t *testing.T) {
+	var calls int32
+	fn := func() ([]byte, error) {
+		atomic.AddInt32(&calls, 1)
+		time.Sleep(200 * time.Millisecond)
+		return []byte("quota-payload"), nil
+	}
+	const concurrency = 5
+	results := make([][]byte, concurrency)
+	var wg sync.WaitGroup
+	for i := 0; i < concurrency; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			payload, errQuery := querySingleFlight(fn)
+			if errQuery != nil {
+				t.Errorf("单飞查询不应失败: %v", errQuery)
+				return
+			}
+			results[i] = payload
+		}(i)
+	}
+	wg.Wait()
+	if got := atomic.LoadInt32(&calls); got != 1 {
+		t.Fatalf("并发请求应只执行一次查询，实际执行 %d 次", got)
+	}
+	for i, payload := range results {
+		if string(payload) != "quota-payload" {
+			t.Errorf("等待方应拿到同一份结果，第 %d 个得到 %q", i, payload)
+		}
+	}
+	// 航班结束后，新请求应发起新一轮查询。
+	if _, errQuery := querySingleFlight(fn); errQuery != nil {
+		t.Fatalf("后续查询失败: %v", errQuery)
+	}
+	if got := atomic.LoadInt32(&calls); got != 2 {
+		t.Errorf("航班结束后应重新执行查询，实际执行 %d 次", got)
+	}
+	// fn 的错误同样原样返回。
+	if _, errQuery := querySingleFlight(func() ([]byte, error) { return nil, fmt.Errorf("查询失败") }); errQuery == nil {
+		t.Fatal("fn 的错误应原样返回")
 	}
 }

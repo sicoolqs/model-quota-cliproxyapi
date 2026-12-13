@@ -111,9 +111,10 @@ CPA 仓库 `AGENTS.md` 声称 `/v0/management` 已废弃——那**仅针对内�
 
 ### 供应商查询
 - 全部供应商查询在 `runQuotaQueries` 内各自 goroutine 并行，条目顺序固定为 glm → deepseek → opencode-go → opencode-zen → trae。
+- 管理查询路由在途单飞（`main.go` 的 `querySingleFlight`）：并发到达的 `/query` 请求共享同一次在途结果，上游只打一轮；串行到达的请求各自发起新一轮查询，保持面板数据实时。GLM / DeepSeek / OpenCode 均为无状态单次 GET，无会话可缓存，不加结果 TTL 缓存（会改变实时语义）。
 - OpenCode：`opencode_api_key` 同时查询 Go 套餐用量与 Zen 账户余额（MicroCents ÷ 1e8 = 美元）。
 - OpenCode Go 退订（或订阅到期后残留空记录）不是查询故障：`/zen/go/v1/usage` 返回 `403 + EntitlementError`，或 200 但三个窗口全零/无 `resetsAt`。这两种情况经 `balance.IsOpenCodeGoEntitlement` / `balance.ErrOpenCodeNoUsageData` 识别后，**不写进 `report.Errors`**，改为一条 `Notice: true` 的信息态条目（`balance.OpenCodeGoNotSubscribedEntries`），面板用 `.quota-row.notice` 虚线灰底 + `status-badge muted` 展示，Zen 余额卡片不受影响。只有非 Entitlement 的 403（如 Cloudflare 拦截页）和真实网络/鉴权故障才进入错误区——`UpstreamError.Body` 保存响应体副本正是为了做这个区分，判断条件必须同时满足「403」与「响应体含 `EntitlementError`」。
-- Trae Enterprise：`trae_console_email` + `trae_console_password` 登录 `POST /trae/gtm/tob/api/v1/account/login`，从 `Set-Cookie` 提取 `X-Cloudide-Tob-Session`，按 base URL + 邮箱缓存在进程内存；HTTP 401/403 或业务码 30010/30011/30017 时清除缓存并重登一次。
+- Trae Enterprise：`trae_console_email` + `trae_console_password` 登录 `POST /trae/gtm/tob/api/v1/account/login`，从 `Set-Cookie` 提取 `X-Cloudide-Tob-Session`，按 base URL + 邮箱缓存在进程内存；HTTP 401/403 或业务码 30010/30011/30017 时清除缓存并重登一次。登录经键级单飞互斥（`balance/trae.go` 的 `ensureTraeCookie` + `traeLoginGates`，对齐 trae-cliproxyapi `ensureConsoleCookie` 语义）：缓存缺失时并发查询串行化登录并共享同一次结果，不会重复发起登录请求；鉴权失败后的重登同样走该互斥，可能直接复用并发调用刚刷新的新 Cookie。
 - Trae 只展示在役企业模型：控制台对停用/历史轮换模型返回 1 个单位（10,000 tokens）的占位额度，插件跳过 `token_quota < 2` 的条目；卡片展示 `config_name`，与 trae-cliproxyapi 的已发布模型集合一致。成员账号的用量位于 `user_usage_list[].model_usage_detail_list`（仅 `config_source=2`），跨用户累加。
 
 ### 配置密文

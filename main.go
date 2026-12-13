@@ -81,7 +81,7 @@ var resourceFS embed.FS
 
 const (
 	pluginID      = "model-quota-cliproxyapi"
-	pluginVersion = "0.6.3"
+	pluginVersion = "0.6.4"
 	// panelPath 作为静态资源路由注册 (/v0/resource/plugins/model-quota-cliproxyapi/panel)：仅提供无状态静态 UI。
 	// queryPath 作为受保护的管理路由注册 (/v0/management/plugins/model-quota-cliproxyapi/query)：强制要求管理密钥鉴权。
 	queryPath = "/plugins/" + pluginID + "/query"
@@ -303,7 +303,55 @@ func matchPath(path string) string {
 	return trimmed
 }
 
+// queryFlight 让并发的额度查询共享同一次在途结果：面板多开、连点或
+// 监控轮询与在途查询撞车时，上游请求只发一轮，等待方直接复用刚完成的
+// 结果。串行到达的请求不受影响，各自发起新一轮查询，面板数据保持实时。
+var queryFlight struct {
+	mu      sync.Mutex
+	running *queryFlightRun
+}
+
+// queryFlightRun 是一次在途查询的共享句柄：发起方完成时写入结果并
+// close(done)；等待方从 done 返回后读取同一份结果。结果写入发生在
+// close 之前，close 的接收构成 happens-before，读取无数据竞争。
+type queryFlightRun struct {
+	done    chan struct{}
+	payload []byte
+	err     error
+}
+
+// handleQuery 并发去重后执行一轮额度查询（见 querySingleFlight）。
 func handleQuery() ([]byte, error) {
+	return querySingleFlight(executeQuery)
+}
+
+// querySingleFlight 至多执行一次 fn：已有在途查询时等待并复用其结果。
+// fn 无论正常返回、出错还是 panic（defer 兜底发布），本次航班都会结束，
+// 之后的请求发起新一轮查询，不会留下永久等待者。
+func querySingleFlight(fn func() ([]byte, error)) (payload []byte, err error) {
+	queryFlight.mu.Lock()
+	if run := queryFlight.running; run != nil {
+		queryFlight.mu.Unlock()
+		<-run.done
+		return run.payload, run.err
+	}
+	run := &queryFlightRun{done: make(chan struct{})}
+	queryFlight.running = run
+	queryFlight.mu.Unlock()
+	defer func() {
+		run.payload, run.err = payload, err
+		close(run.done)
+		queryFlight.mu.Lock()
+		if queryFlight.running == run {
+			queryFlight.running = nil
+		}
+		queryFlight.mu.Unlock()
+	}()
+	return fn()
+}
+
+// executeQuery 执行一轮完整查询并封包为 management.handle 响应。
+func executeQuery() ([]byte, error) {
 	pluginStore.mu.RLock()
 	cfg := pluginStore.cfg
 	pluginStore.mu.RUnlock()

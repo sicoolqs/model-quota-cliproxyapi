@@ -31,6 +31,12 @@ var traeCookieCache = struct {
 	cookies map[string]string
 }{cookies: make(map[string]string)}
 
+// traeLoginGates 为每个会话键提供登录互斥（string → *sync.Mutex）。
+// 并发查询在缓存缺失时串行化登录并共享同一次登录结果，对齐
+// trae-cliproxyapi ensureConsoleCookie 的单飞语义，避免重复登录请求。
+// 条目与 Cookie 缓存同生命周期（键空间来自插件配置，实际有界）。
+var traeLoginGates sync.Map
+
 func traeSessionKey(base, email string) string {
 	return base + "\x00" + strings.ToLower(strings.TrimSpace(email))
 }
@@ -54,7 +60,8 @@ func clearTraeCookie(key string) {
 }
 
 // QueryTrae 登录 Trae 企业控制台并查询当前周期的企业模型额度。
-// 会话 Cookie 缓存在进程内；接口返回鉴权错误时自动重新登录并重试一次。
+// 会话 Cookie 缓存在进程内，登录经单飞去重（并发查询共享同一次登录）；
+// 接口返回鉴权错误时自动重新登录并重试一次。
 func QueryTrae(client HostClient, baseURL, email, password string, timeout time.Duration) ([]Entry, error) {
 	email = strings.TrimSpace(email)
 	if email == "" || password == "" {
@@ -63,14 +70,9 @@ func QueryTrae(client HostClient, baseURL, email, password string, timeout time.
 	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	key := traeSessionKey(base, email)
 	for attempt := 0; attempt < 2; attempt++ {
-		cookie := cachedTraeCookie(key)
-		if cookie == "" {
-			loginCookie, errLogin := traeLogin(client, base, email, password, timeout)
-			if errLogin != nil {
-				return nil, errLogin
-			}
-			cookie = loginCookie
-			storeTraeCookie(key, cookie)
+		cookie, errEnsure := ensureTraeCookie(client, base, email, password, timeout)
+		if errEnsure != nil {
+			return nil, errEnsure
 		}
 		entries, errQuery := queryTraeOnce(client, base, cookie, timeout)
 		if errQuery == nil {
@@ -83,6 +85,29 @@ func QueryTrae(client HostClient, baseURL, email, password string, timeout time.
 		return nil, errQuery
 	}
 	return nil, fmt.Errorf("Trae 会话认证失败")
+}
+
+// ensureTraeCookie 返回该键可用的会话 Cookie：命中缓存直接复用；
+// 缓存缺失时在登录互斥保护下登录一次并写入缓存。等待锁期间若已有
+// 并发调用完成登录（或鉴权失败后的重登刷新），直接复用其结果。
+func ensureTraeCookie(client HostClient, base, email, password string, timeout time.Duration) (string, error) {
+	key := traeSessionKey(base, email)
+	if cookie := cachedTraeCookie(key); cookie != "" {
+		return cookie, nil
+	}
+	gate, _ := traeLoginGates.LoadOrStore(key, &sync.Mutex{})
+	loginMu := gate.(*sync.Mutex)
+	loginMu.Lock()
+	defer loginMu.Unlock()
+	if cookie := cachedTraeCookie(key); cookie != "" {
+		return cookie, nil
+	}
+	cookie, errLogin := traeLogin(client, base, email, password, timeout)
+	if errLogin != nil {
+		return "", errLogin
+	}
+	storeTraeCookie(key, cookie)
+	return cookie, nil
 }
 
 // queryTraeOnce 使用已登录的 Cookie 查询周期、额度与当前周期用量。

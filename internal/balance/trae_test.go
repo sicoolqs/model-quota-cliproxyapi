@@ -3,6 +3,8 @@ package balance
 import (
 	"fmt"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -111,7 +113,16 @@ func TestParseTraeQuotaErrors(t *testing.T) {
 	}
 }
 
+// resetTraeCookieCacheForTest 清空会话 Cookie 缓存，让每个测试都从冷缓存
+// 开始，支持 go test -count>1 在同进程内重复运行。
+func resetTraeCookieCacheForTest() {
+	traeCookieCache.mu.Lock()
+	traeCookieCache.cookies = make(map[string]string)
+	traeCookieCache.mu.Unlock()
+}
+
 func TestQueryTraeLoginAndQuota(t *testing.T) {
+	resetTraeCookieCacheForTest()
 	const base = "https://trae-login.example.com"
 	var paths []string
 	var usageBody string
@@ -160,7 +171,58 @@ func TestQueryTraeLoginAndQuota(t *testing.T) {
 	}
 }
 
+// TestQueryTraeConcurrentSharedLogin 锁定登录单飞：缓存冷启动时并发查询
+// 只应发起一次登录，且全部复用同一条会话 Cookie。
+func TestQueryTraeConcurrentSharedLogin(t *testing.T) {
+	resetTraeCookieCacheForTest()
+	const base = "https://trae-concurrent.example.com"
+	var logins int32
+	client := traeStubClient{base: base, onCall: func(path string, headers map[string][]string, body []byte) ([]byte, map[string][]string, error) {
+		switch path {
+		case traeLoginPath:
+			// 稍作延迟，确保并发调用都能撞上在途登录。
+			time.Sleep(30 * time.Millisecond)
+			atomic.AddInt32(&logins, 1)
+			return []byte(`{"code":0}`), map[string][]string{
+				"Set-Cookie": {"X-Cloudide-Tob-Session=concurrent-token; Path=/"},
+			}, nil
+		case traeCorePath:
+			if got := headers["Cookie"][0]; got != "X-Cloudide-Tob-Session=concurrent-token" {
+				t.Errorf("额度请求应携带登录 Cookie，得到 %q", got)
+			}
+			return []byte(traeCoreJSON), nil, nil
+		case traeQuotaPath:
+			return []byte(traeQuotaJSON), nil, nil
+		case traeUsagePath:
+			return []byte(traeUsageJSON), nil, nil
+		default:
+			return nil, nil, fmt.Errorf("unexpected path %s", path)
+		}
+	}}
+	const concurrency = 8
+	var wg sync.WaitGroup
+	for i := 0; i < concurrency; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			entries, errQuery := QueryTrae(client, base, "concurrent@example.com", "secret", 5*time.Second)
+			if errQuery != nil {
+				t.Errorf("并发查询失败: %v", errQuery)
+				return
+			}
+			if len(entries) != 2 {
+				t.Errorf("期望 2 条额度，得到 %d", len(entries))
+			}
+		}()
+	}
+	wg.Wait()
+	if got := atomic.LoadInt32(&logins); got != 1 {
+		t.Errorf("并发查询应只登录 1 次（登录单飞），实际登录 %d 次", got)
+	}
+}
+
 func TestQueryTraeReloginOnExpiredCookie(t *testing.T) {
+	resetTraeCookieCacheForTest()
 	const base = "https://trae-relogin.example.com"
 	logins := 0
 	client := traeStubClient{base: base, onCall: func(path string, headers map[string][]string, body []byte) ([]byte, map[string][]string, error) {
@@ -196,6 +258,7 @@ func TestQueryTraeReloginOnExpiredCookie(t *testing.T) {
 }
 
 func TestQueryTraeUsageFailureKeepsQuota(t *testing.T) {
+	resetTraeCookieCacheForTest()
 	const base = "https://trae-usage-fail.example.com"
 	client := traeStubClient{base: base, onCall: func(path string, headers map[string][]string, body []byte) ([]byte, map[string][]string, error) {
 		switch path {
@@ -228,6 +291,7 @@ func TestQueryTraeMissingCredentials(t *testing.T) {
 }
 
 func TestQueryTraeLoginWithoutSessionCookie(t *testing.T) {
+	resetTraeCookieCacheForTest()
 	const base = "https://trae-no-cookie.example.com"
 	client := traeStubClient{base: base, onCall: func(path string, headers map[string][]string, body []byte) ([]byte, map[string][]string, error) {
 		return []byte(`{"code":0}`), nil, nil
