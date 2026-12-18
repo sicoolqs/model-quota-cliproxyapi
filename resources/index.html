@@ -531,6 +531,11 @@ function cardGroupKey(provider) {
   return provider === 'opencode-go' || provider === 'opencode-zen' ? OPENCODE_CARD_KEY : provider;
 }
 
+// Trae 卡片只展示「已用 x / y」，省略 tokens 单位与百分比后缀。
+function shortenTraeDetail(detail) {
+  return String(detail || '').replace(/\s+tokens[（(][^）)]*[）)]$/, '');
+}
+
 function createQuotaRow(item, provider) {
   const row = document.createElement('div');
   row.className = item.notice ? 'quota-row notice' : 'quota-row';
@@ -570,7 +575,7 @@ function createQuotaRow(item, provider) {
     meta.className = 'quota-row-meta';
     const at = new Date(item.reset_at_ms);
     const timeStr = at.toLocaleTimeString([], { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-    const detailSuffix = provider === 'trae' && item.detail ? ' · ' + item.detail : '';
+    const detailSuffix = provider === 'trae' && item.detail ? ' · ' + shortenTraeDetail(item.detail) : '';
     const resetSpan = document.createElement('span');
     resetSpan.className = 'quota-reset-time';
     resetSpan.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>`;
@@ -583,7 +588,7 @@ function createQuotaRow(item, provider) {
   } else if (item.detail && provider !== 'glm') {
     const meta = document.createElement('div');
     meta.className = 'quota-row-meta';
-    meta.textContent = item.detail;
+    meta.textContent = provider === 'trae' ? shortenTraeDetail(item.detail) : item.detail;
     row.appendChild(meta);
   }
   return row;

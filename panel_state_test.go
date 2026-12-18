@@ -80,6 +80,8 @@ func TestPanelMergesOpenCodeCards(t *testing.T) {
 		{"Go 条目过滤", "items.filter(i => i.provider === 'opencode-go')", "Go 分区应只渲染 Go 条目"},
 		{"Zen 条目过滤", "items.filter(i => i.provider === 'opencode-zen')", "Zen 分区应只渲染 Zen 条目"},
 		{"Trae 额度明细", "provider === 'trae' && item.detail", "Trae 条目在显示重置时间时也应显示 token 已用/总量"},
+		{"Trae 明细缩短", "function shortenTraeDetail(detail)", "Trae 明细应缩短为「已用 x / y」"},
+		{"Trae 明细正则", ".replace(/\\s+tokens[（(][^）)]*[）)]$/, '')", "应去掉 tokens 单位与百分比后缀"},
 	}
 	for _, check := range checks {
 		if !strings.Contains(page, check.needle) {
