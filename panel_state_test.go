@@ -51,8 +51,33 @@ func TestPanelRendersNoticeEntries(t *testing.T) {
 		{"notice 行样式", "item.notice ? 'quota-row notice' : 'quota-row'", "notice 条目应使用独立的 quota-row notice 样式"},
 		{"notice 灰底样式", ".quota-row.notice", "样式表应定义 .quota-row.notice"},
 		{"notice badge", "badge.className = 'status-badge muted'", "退订时 badge 应使用灰色 muted 样式"},
-		{"notice badge 文案", "badge.textContent = '未订阅'", "退订时 badge 应显示「未订阅」"},
-		{"notice 副标题", "items.some(i => i.notice) ? 'Zen 按量付费' : 'Zen Go Plan'", "退订时副标题应说明按量付费"},
+		{"notice badge 文案", "badge.textContent = 'Go 未订阅'", "退订时 badge 应显示「Go 未订阅」"},
+		{"合并卡片副标题", "provider === 'opencode' ? 'Go 套餐 · Zen 余额'", "合并卡片的副标题应说明 Go 套餐与 Zen 余额"},
+	}
+	for _, check := range checks {
+		if !strings.Contains(page, check.needle) {
+			t.Errorf("%s：面板缺少 %q", check.message, check.needle)
+		}
+	}
+}
+
+// TestPanelMergesOpenCodeCards 锁定 OpenCode Go 与 Zen 合并为一张标题为 opencode 的卡片，
+// 卡内分别展示 Go 套餐与 Zen 余额，两者共用同一个 opencode_api_key。
+func TestPanelMergesOpenCodeCards(t *testing.T) {
+	page := readPanel(t)
+	checks := []struct {
+		name    string
+		needle  string
+		message string
+	}{
+		{"合并卡片键", "const OPENCODE_CARD_KEY = 'opencode';", "应定义合并卡片标识 opencode"},
+		{"分组映射", "provider === 'opencode-go' || provider === 'opencode-zen' ? OPENCODE_CARD_KEY : provider", "Go 与 Zen 两个 provider 应映射到同一张卡片"},
+		{"分组调用", "const key = cardGroupKey(entry.provider);", "渲染分组应走 cardGroupKey"},
+		{"卡片标题", "provider === 'opencode' ? 'opencode'", "卡片标题应显示为 opencode"},
+		{"Go 分区标题", "heading.textContent = 'Go 套餐'", "合并卡片应包含 Go 套餐分区"},
+		{"Zen 分区标题", "heading.textContent = 'Zen 余额'", "合并卡片应包含 Zen 余额分区"},
+		{"Go 条目过滤", "items.filter(i => i.provider === 'opencode-go')", "Go 分区应只渲染 Go 条目"},
+		{"Zen 条目过滤", "items.filter(i => i.provider === 'opencode-zen')", "Zen 分区应只渲染 Zen 条目"},
 	}
 	for _, check := range checks {
 		if !strings.Contains(page, check.needle) {

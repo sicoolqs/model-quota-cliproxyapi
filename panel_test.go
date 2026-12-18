@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-// providerIcons 列出 runQuotaQueries 会下发的全部供应商标识；面板必须为每一个准备内联图标。
-var providerIcons = []string{"glm", "deepseek", "opencode-go", "opencode-zen", "trae"}
+// providerIcons 列出 runQuotaQueries 会下发的全部供应商标识（面板把 OpenCode Go/Zen 合并渲染为 opencode）；面板必须为每一个准备内联图标。
+var providerIcons = []string{"glm", "deepseek", "opencode", "trae"}
 
 var (
 	imgTagPattern           = regexp.MustCompile(`<img\b[^>]*>`)
@@ -43,7 +43,7 @@ func TestPanelIconRulesDetectViolations(t *testing.T) {
 		"  deepseek: `<svg></svg>`,\n" +
 		"  \"opencode-go\": `<svg></svg>`,\n" +
 		"  trae: `<img src=\"data:image/png;base64,AAAA\">`,\n" +
-		"};\nICONS['opencode-zen'] = ICONS['opencode-go'];\n" +
+		"};\nICONS['opencode'] = ICONS['opencode-go'];\nICONS['opencode-zen'] = ICONS['opencode-go'];\n" +
 		"<a href=\"https://github.com/example/plugin\">source</a>\n"
 	if problems := panelIconProblems(compliant); len(problems) != 0 {
 		t.Fatalf("合规样例不应报错，得到：\n%s", strings.Join(problems, "\n"))

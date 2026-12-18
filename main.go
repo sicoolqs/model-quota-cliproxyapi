@@ -70,10 +70,10 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi"
 	"model-quota-cliproxyapi/internal/balance"
 	"model-quota-cliproxyapi/internal/config"
 	"model-quota-cliproxyapi/internal/logo"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi"
 )
 
 //go:embed resources/index.html
@@ -213,7 +213,7 @@ func registrationPayload() map[string]any {
 			"Author":           "ZRZ-0805",
 			"GitHubRepository": "https://github.com/sicoolqs/model-quota-cliproxyapi",
 			"Logo":             logo.URL,
-			"Description":      "实时查询智谱 GLM Coding Plan 用量、DeepSeek 账户余额、OpenCode Zen Go 套餐用量与账户余额、Trae 企业模型额度，支持同供应商聚合展示、重置倒计时与官方 LOGO。 / Real-time quota and balance tracking for GLM Coding Plan, DeepSeek, OpenCode Zen and Trae Enterprise.",
+			"Description":      "实时查询智谱 GLM Coding Plan 用量、DeepSeek 账户余额、OpenCode（Go 套餐用量与 Zen 账户余额）、Trae 企业模型额度，支持同供应商聚合展示、重置倒计时与官方 LOGO。 / Real-time quota and balance tracking for GLM Coding Plan, DeepSeek, OpenCode (Go subscription usage and Zen balance) and Trae Enterprise.",
 			"ConfigFields": []map[string]any{
 				{
 					"Name":        "glm_api_key",
@@ -235,7 +235,7 @@ func registrationPayload() map[string]any {
 				{
 					"Name":        "opencode_api_key",
 					"Type":        "string",
-					"Description": "OpenCode Zen API Key（Go 套餐用量与账户余额共用）",
+					"Description": "OpenCode API Key（Go 套餐与 Zen 账户余额共用）",
 				},
 				{
 					"Name":        "trae_console_email",

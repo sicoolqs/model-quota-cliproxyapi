@@ -139,6 +139,47 @@ func TestRunQuotaQueriesTrae(t *testing.T) {
 	}
 }
 
+// openCodeKeyCaptureClient 记录 OpenCode 两个接口请求携带的 Authorization，
+// 验证 Go 用量与 Zen 余额共用同一个 opencode_api_key。
+type openCodeKeyCaptureClient struct {
+	mu        sync.Mutex
+	authByURL map[string]string
+}
+
+func (c *openCodeKeyCaptureClient) DoHTTP(url string, headers map[string][]string, timeout time.Duration) ([]byte, error) {
+	if strings.Contains(url, "opencode.ai") {
+		auth := ""
+		if values := headers["Authorization"]; len(values) > 0 {
+			auth = values[0]
+		}
+		c.mu.Lock()
+		c.authByURL[url] = auth
+		c.mu.Unlock()
+	}
+	return scriptedClient{}.DoHTTP(url, headers, timeout)
+}
+
+func (c *openCodeKeyCaptureClient) DoHTTPRequest(method, url string, headers map[string][]string, body []byte, timeout time.Duration) ([]byte, error) {
+	return c.DoHTTP(url, headers, timeout)
+}
+
+func TestRunQuotaQueriesOpenCodeSharesAPIKey(t *testing.T) {
+	client := &openCodeKeyCaptureClient{authByURL: map[string]string{}}
+	cfg := config.Config{OpenCodeAPIKey: "shared-key"}
+	report := runQuotaQueries(client, cfg, 5*time.Second)
+	if len(report.Errors) != 0 {
+		t.Fatalf("不应有查询错误: %v", report.Errors)
+	}
+	if len(client.authByURL) != 2 {
+		t.Fatalf("应同时请求 Go 用量与 Zen 余额两个接口，得到 %v", client.authByURL)
+	}
+	for url, auth := range client.authByURL {
+		if auth != "Bearer shared-key" {
+			t.Errorf("%s 应使用共用的 opencode_api_key，得到 Authorization=%q", url, auth)
+		}
+	}
+}
+
 // unsubscribedGoClient 让 Go 用量接口返回退订后的真实响应（403 + EntitlementError），
 // Zen 余额接口照常返回，用于验证「退订是信息态而非错误」。
 type unsubscribedGoClient struct {

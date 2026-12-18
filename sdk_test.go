@@ -121,4 +121,16 @@ func TestRegistrationPayloadDecodesAsHostMetadata(t *testing.T) {
 	if !registration.Capabilities.ManagementAPI {
 		t.Error("宿主未解码出 management_api 能力")
 	}
+	opencodeKeyFields := 0
+	for _, field := range registration.Metadata.ConfigFields {
+		if strings.HasPrefix(field.Name, "opencode") {
+			opencodeKeyFields++
+			if field.Name != "opencode_api_key" {
+				t.Errorf("OpenCode 配置字段应统一为 opencode_api_key，得到 %q", field.Name)
+			}
+		}
+	}
+	if opencodeKeyFields != 1 {
+		t.Errorf("OpenCode Go/Zen 应共用一个 opencode_api_key 配置字段，得到 %d 个", opencodeKeyFields)
+	}
 }
