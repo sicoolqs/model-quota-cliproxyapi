@@ -169,7 +169,7 @@ CPA 仓库 `AGENTS.md` 声称 `/v0/management` 已废弃——那**仅针对内�
 - **部署方式**：docker-compose。compose 文件 `/root/cli-proxy-api/docker-compose.yaml`，容器名 `cli-proxy-api`，镜像 `eceasy/cli-proxy-api`（tag 由自动升级脚本推进，本文件不记录具体宿主版本，以 `docker inspect -f '{{.Config.Image}}' cli-proxy-api` 的实际输出为准）。
 - **CPA 配置**：`/root/cli-proxy-api/etc/cli-proxy-api/config.yaml`（容器内挂载为 `/CLIProxyAPI/config.yaml`）。
 - **插件目录**：`/root/cli-proxy-api/volumes/cli-proxy-api/plugins/linux/amd64`。
-- **已部署插件**：`model-quota-cliproxyapi` v0.6.6（SDK 基线 v8.1.31），`.so` SHA-256 `1a36be986a8326669adb4e8c9d7a52174e5435ce5142e177c966f6c19adde514`（6,584,032 字节，2026-12-18 15:38:25 替换并重启）；同目录还有 `opencode-cliproxyapi` v1.0.4、`trae-cliproxyapi` v0.1.0。面板路径 `/v0/resource/plugins/model-quota-cliproxyapi/panel`。版本号随发版手工更新，线上跑的是哪份产物仍以哈希为准。
+- **已部署插件**：`model-quota-cliproxyapi` v0.6.7（SDK 基线 v8.1.31），`.so` SHA-256 `9263cb76ff50f445c900b2e82cd4f562bb3589e4be9ae95036442e9c7185e112`（6,584,352 字节，2026-12-18 15:49:26 替换并重启）；同目录还有 `opencode-cliproxyapi` v1.0.4、`trae-cliproxyapi` v0.1.0。面板路径 `/v0/resource/plugins/model-quota-cliproxyapi/panel`。版本号随发版手工更新，线上跑的是哪份产物仍以哈希为准。
 - **配置停用**：2026-12-18 起远端 `plugins.configs.model-quota-cliproxyapi.deepseek_api_key` 已注释停用（不再查询 DeepSeek 额度，原值保留在注释行，恢复时取消注释并重启即可）。
 - **注意**：插件目录出现 `*.bak-*` 时先确认来源——自动升级脚本留下的备份不属于本插件产物，验证完成前不要当作残留清理。
 - **重启**：`docker restart cli-proxy-api`；要让 compose 环境变量变更生效，用 `cd /root/cli-proxy-api && docker-compose up -d`（docker-compose v5.5.1 可用）。
@@ -272,3 +272,14 @@ SSH 链路偶发超时：第 3–5 步应写成一个在服务器端以 `nohup s
 - **验证**：三个插件均 `plugin registered`（本插件 `version=0.6.6`，同目录 opencode v1.0.4、trae v0.1.0）；容器内哈希与产物一致；`.shadow/cliproxy-plugin-model-quota-cliproxyapi-1a36be986a8326669adb4e8c9d7a5217.so`；面板 HTTP 200（37,617 字节）；`deepseek_api_key` 生效行数为 0。
 - **收尾**：`*.bak-20261218153825`、服务器端部署脚本与 `/tmp` 临时文件均已删除，插件目录无残留。
 - **回滚**：在提交 `67e1a86` 上构建 v0.6.5（SHA-256 `00213ba2…`）替换重启。
+
+### 发布记录：Trae 明细缩短 v0.6.7（2026-12-18 15:49）
+
+- **变更**：线上 `.so` 由 `1a36be986a8326669adb4e8c9d7a52174e5435ce5142e177c966f6c19adde514`（v0.6.6，6,584,032 字节）更新为 `9263cb76ff50f445c900b2e82cd4f562bb3589e4be9ae95036442e9c7185e112`（v0.6.7，6,584,352 字节）。
+- **内容**：Trae 卡片仅显示缩短后的 token 用量（如「已用 0 / 5.00亿」），面板渲染时去掉 ` tokens（xx%）` 后缀，接口返回的完整明细不变。
+- **源码**：由提交 `e0edd79` 构建。
+- **远端配置**：`deepseek_api_key` 保持注释停用（重启后确认生效行数为 0）。
+- **过程**：15:49:26 备份并原子替换重启；15:49:28 插件注册 v0.6.7。
+- **验证**：三个插件均 `plugin registered`（本插件 `version=0.6.7`，同目录 opencode v1.0.4、trae v0.1.0）；容器内哈希与产物一致；`.shadow/cliproxy-plugin-model-quota-cliproxyapi-9263cb76ff50f445c900b2e82cd4f562.so`；面板 HTTP 200（37,899 字节）；`deepseek_api_key` 生效行数为 0。
+- **收尾**：`*.bak-20261218154926`、服务器端部署脚本与 `/tmp` 临时文件均已删除，插件目录无残留。
+- **回滚**：在提交 `773620e` 上构建 v0.6.6（SHA-256 `1a36be98…`）替换重启。
