@@ -262,6 +262,38 @@
     font-weight: 600;
     color: var(--text-tertiary);
   }
+  /* OpenCode 合并卡片信息较多，收紧内边距与间距以降低卡片高度 */
+  .provider-card.opencode-card {
+    gap: 10px;
+    padding: 14px 16px;
+    align-self: start;
+  }
+  .opencode-card .card-header {
+    padding-bottom: 10px;
+  }
+  .opencode-card .opencode-section {
+    gap: 6px;
+  }
+  .opencode-card .opencode-section + .opencode-section {
+    padding-top: 8px;
+  }
+  .opencode-card .opencode-section-title {
+    font-size: 11px;
+  }
+  .opencode-card .quota-rows-container {
+    gap: 6px;
+  }
+  .opencode-card .quota-row {
+    padding: 8px 10px;
+    gap: 4px;
+  }
+  .opencode-card .balance-display-block {
+    padding: 10px 12px;
+    gap: 4px;
+  }
+  .opencode-card .balance-number {
+    font-size: 24px;
+  }
   .quota-row {
     display: flex;
     flex-direction: column;
@@ -314,14 +346,17 @@
   .quota-progress-fill.danger { background: var(--fill-danger); }
   .quota-row-meta {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
+    gap: 2px 8px;
     font-size: 11px;
     color: var(--text-tertiary);
   }
   .quota-reset-time {
-    display: flex;
+    display: inline-flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 4px;
   }
 
@@ -535,7 +570,15 @@ function createQuotaRow(item, provider) {
     meta.className = 'quota-row-meta';
     const at = new Date(item.reset_at_ms);
     const timeStr = at.toLocaleTimeString([], { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-    meta.innerHTML = `<span class="quota-reset-time"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg> 重置于 ${timeStr}</span><span>${formatRelativeTime(at)}</span>`;
+    const detailSuffix = provider === 'trae' && item.detail ? ' · ' + item.detail : '';
+    const resetSpan = document.createElement('span');
+    resetSpan.className = 'quota-reset-time';
+    resetSpan.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>`;
+    resetSpan.appendChild(document.createTextNode(` 重置于 ${timeStr}${detailSuffix}`));
+    meta.appendChild(resetSpan);
+    const relSpan = document.createElement('span');
+    relSpan.textContent = formatRelativeTime(at);
+    meta.appendChild(relSpan);
     row.appendChild(meta);
   } else if (item.detail && provider !== 'glm') {
     const meta = document.createElement('div');
@@ -587,7 +630,7 @@ function render(report) {
   // 2. 依次渲染各个提供商卡片
   for (const [provider, items] of Object.entries(groups)) {
     const card = document.createElement('div');
-    card.className = 'provider-card';
+    card.className = provider === 'opencode' ? 'provider-card opencode-card' : 'provider-card';
 
     // Header 部分
     const header = document.createElement('div');
@@ -606,7 +649,7 @@ function render(report) {
 
     const title = document.createElement('div');
     title.className = 'provider-name';
-    title.textContent = provider === 'glm' ? '智谱 GLM' : (provider === 'deepseek' ? 'DeepSeek' : (provider === 'opencode' ? 'opencode' : (provider === 'trae' ? 'Trae Enterprise' : provider.toUpperCase())));
+    title.textContent = provider === 'glm' ? '智谱 GLM' : (provider === 'deepseek' ? 'DeepSeek' : (provider === 'opencode' ? 'OpenCode' : (provider === 'trae' ? 'Trae Enterprise' : provider.toUpperCase())));
     names.appendChild(title);
 
     const tagline = document.createElement('div');

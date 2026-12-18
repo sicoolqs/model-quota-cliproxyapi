@@ -73,11 +73,13 @@ func TestPanelMergesOpenCodeCards(t *testing.T) {
 		{"合并卡片键", "const OPENCODE_CARD_KEY = 'opencode';", "应定义合并卡片标识 opencode"},
 		{"分组映射", "provider === 'opencode-go' || provider === 'opencode-zen' ? OPENCODE_CARD_KEY : provider", "Go 与 Zen 两个 provider 应映射到同一张卡片"},
 		{"分组调用", "const key = cardGroupKey(entry.provider);", "渲染分组应走 cardGroupKey"},
-		{"卡片标题", "provider === 'opencode' ? 'opencode'", "卡片标题应显示为 opencode"},
+		{"卡片标题", "provider === 'opencode' ? 'OpenCode'", "卡片标题应显示为 OpenCode"},
+		{"高度收紧样式", ".provider-card.opencode-card", "合并卡片应使用更紧凑的样式降低高度"},
 		{"Go 分区标题", "heading.textContent = 'Go 套餐'", "合并卡片应包含 Go 套餐分区"},
 		{"Zen 分区标题", "heading.textContent = 'Zen 余额'", "合并卡片应包含 Zen 余额分区"},
 		{"Go 条目过滤", "items.filter(i => i.provider === 'opencode-go')", "Go 分区应只渲染 Go 条目"},
 		{"Zen 条目过滤", "items.filter(i => i.provider === 'opencode-zen')", "Zen 分区应只渲染 Zen 条目"},
+		{"Trae 额度明细", "provider === 'trae' && item.detail", "Trae 条目在显示重置时间时也应显示 token 已用/总量"},
 	}
 	for _, check := range checks {
 		if !strings.Contains(page, check.needle) {
