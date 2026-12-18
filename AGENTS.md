@@ -169,7 +169,7 @@ CPA 仓库 `AGENTS.md` 声称 `/v0/management` 已废弃——那**仅针对内�
 - **部署方式**：docker-compose。compose 文件 `/root/cli-proxy-api/docker-compose.yaml`，容器名 `cli-proxy-api`，镜像 `eceasy/cli-proxy-api`（tag 由自动升级脚本推进，本文件不记录具体宿主版本，以 `docker inspect -f '{{.Config.Image}}' cli-proxy-api` 的实际输出为准）。
 - **CPA 配置**：`/root/cli-proxy-api/etc/cli-proxy-api/config.yaml`（容器内挂载为 `/CLIProxyAPI/config.yaml`）。
 - **插件目录**：`/root/cli-proxy-api/volumes/cli-proxy-api/plugins/linux/amd64`。
-- **已部署插件**：`model-quota-cliproxyapi` v0.6.5（SDK 基线 v8.1.31），`.so` SHA-256 `00213ba287bc591e865f5ed2f6e9e13e75f75165705d8b674421305aa68bff74`（6,582,816 字节，2026-12-18 15:11:03 替换并重启）；同目录还有 `opencode-cliproxyapi` v1.0.4、`trae-cliproxyapi` v0.1.0。面板路径 `/v0/resource/plugins/model-quota-cliproxyapi/panel`。版本号随发版手工更新，线上跑的是哪份产物仍以哈希为准。
+- **已部署插件**：`model-quota-cliproxyapi` v0.6.6（SDK 基线 v8.1.31），`.so` SHA-256 `1a36be986a8326669adb4e8c9d7a52174e5435ce5142e177c966f6c19adde514`（6,584,032 字节，2026-12-18 15:38:25 替换并重启）；同目录还有 `opencode-cliproxyapi` v1.0.4、`trae-cliproxyapi` v0.1.0。面板路径 `/v0/resource/plugins/model-quota-cliproxyapi/panel`。版本号随发版手工更新，线上跑的是哪份产物仍以哈希为准。
 - **配置停用**：2026-12-18 起远端 `plugins.configs.model-quota-cliproxyapi.deepseek_api_key` 已注释停用（不再查询 DeepSeek 额度，原值保留在注释行，恢复时取消注释并重启即可）。
 - **注意**：插件目录出现 `*.bak-*` 时先确认来源——自动升级脚本留下的备份不属于本插件产物，验证完成前不要当作残留清理。
 - **重启**：`docker restart cli-proxy-api`；要让 compose 环境变量变更生效，用 `cd /root/cli-proxy-api && docker-compose up -d`（docker-compose v5.5.1 可用）。
@@ -261,3 +261,14 @@ SSH 链路偶发超时：第 3–5 步应写成一个在服务器端以 `nohup s
 - **验证**：三个插件均 `plugin registered`（本插件 `version=0.6.5`，同目录 opencode v1.0.4、trae v0.1.0）；容器内哈希与产物一致；`.shadow/cliproxy-plugin-model-quota-cliproxyapi-00213ba287bc591e865f5ed2f6e9e13e.so`；面板 HTTP 200（36,363 字节）；`deepseek_api_key` 生效行数为 0。
 - **收尾**：`*.bak-20261218151103`、服务器端部署脚本与 `/tmp` 临时文件均已删除，插件目录无残留。
 - **回滚**：在提交 `2374e40` 上构建 v0.6.4（SDK v8.1.22）替换重启；远端 DeepSeek 配置停用需要保留时无需恢复。
+
+### 发布记录：OpenCode 卡片细节与 Trae 明细 v0.6.6（2026-12-18 15:38）
+
+- **变更**：线上 `.so` 由 `00213ba287bc591e865f5ed2f6e9e13e75f75165705d8b674421305aa68bff74`（v0.6.5，6,582,816 字节）更新为 `1a36be986a8326669adb4e8c9d7a52174e5435ce5142e177c966f6c19adde514`（v0.6.6，6,584,032 字节）。
+- **内容**：OpenCode 合并卡片标题改为 `OpenCode`，收紧间距并取消网格拉伸（卡片显示高度由 539px 降至 454px）；Trae 卡片的 token 已用量/总量明细并入「重置于」同一行。
+- **源码**：由提交 `28d8356` 构建。
+- **远端配置**：`deepseek_api_key` 保持注释停用（重启后确认生效行数为 0）。
+- **过程**：15:38:25 备份并原子替换重启；15:38:27 插件注册 v0.6.6。
+- **验证**：三个插件均 `plugin registered`（本插件 `version=0.6.6`，同目录 opencode v1.0.4、trae v0.1.0）；容器内哈希与产物一致；`.shadow/cliproxy-plugin-model-quota-cliproxyapi-1a36be986a8326669adb4e8c9d7a5217.so`；面板 HTTP 200（37,617 字节）；`deepseek_api_key` 生效行数为 0。
+- **收尾**：`*.bak-20261218153825`、服务器端部署脚本与 `/tmp` 临时文件均已删除，插件目录无残留。
+- **回滚**：在提交 `67e1a86` 上构建 v0.6.5（SHA-256 `00213ba2…`）替换重启。
