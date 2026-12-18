@@ -164,17 +164,18 @@ CPA 仓库 `AGENTS.md` 声称 `/v0/management` 已废弃——那**仅针对内�
 
 > 部署状态**只记录在本节**，不要写进 `AGENTS.local.md`——那里只保存主机地址、账号、密钥等敏感信息，这些内容任何情况下都不得复制到本文件、README、提交或日志中。每次部署后更新本节并注明日期。
 
-截至 2026-12-13：
+截至 2026-12-18：
 
 - **部署方式**：docker-compose。compose 文件 `/root/cli-proxy-api/docker-compose.yaml`，容器名 `cli-proxy-api`，镜像 `eceasy/cli-proxy-api`（tag 由自动升级脚本推进，本文件不记录具体宿主版本，以 `docker inspect -f '{{.Config.Image}}' cli-proxy-api` 的实际输出为准）。
 - **CPA 配置**：`/root/cli-proxy-api/etc/cli-proxy-api/config.yaml`（容器内挂载为 `/CLIProxyAPI/config.yaml`）。
 - **插件目录**：`/root/cli-proxy-api/volumes/cli-proxy-api/plugins/linux/amd64`。
-- **已部署插件**：`model-quota-cliproxyapi` v0.6.4（SDK 基线 v8.1.22），`.so` SHA-256 `94d0005c4218a04b329554057915ec158289904d946fdd6496b589a03193ef70`（6,581,056 字节，2026-12-13 12:38:11 替换并重启）；同目录还有 `opencode-cliproxyapi` v1.0.3、`trae-cliproxyapi` v0.1.0。面板路径 `/v0/resource/plugins/model-quota-cliproxyapi/panel`。版本号随发版手工更新，线上跑的是哪份产物仍以哈希为准。
+- **已部署插件**：`model-quota-cliproxyapi` v0.6.5（SDK 基线 v8.1.31），`.so` SHA-256 `00213ba287bc591e865f5ed2f6e9e13e75f75165705d8b674421305aa68bff74`（6,582,816 字节，2026-12-18 15:11:03 替换并重启）；同目录还有 `opencode-cliproxyapi` v1.0.4、`trae-cliproxyapi` v0.1.0。面板路径 `/v0/resource/plugins/model-quota-cliproxyapi/panel`。版本号随发版手工更新，线上跑的是哪份产物仍以哈希为准。
+- **配置停用**：2026-12-18 起远端 `plugins.configs.model-quota-cliproxyapi.deepseek_api_key` 已注释停用（不再查询 DeepSeek 额度，原值保留在注释行，恢复时取消注释并重启即可）。
 - **注意**：插件目录出现 `*.bak-*` 时先确认来源——自动升级脚本留下的备份不属于本插件产物，验证完成前不要当作残留清理。
 - **重启**：`docker restart cli-proxy-api`；要让 compose 环境变量变更生效，用 `cd /root/cli-proxy-api && docker-compose up -d`（docker-compose v5.5.1 可用）。
-- **自动升级**：`/root/cli-proxy-api/scripts/cpa-auto-update.sh`（cron 每日 04:00；日志在 `scripts/logs/`，状态在 `scripts/state/state.json`）。ABI 守卫基线在同目录 `cpa-auto-update.env`（`EXPECTED_ABI=1`、`EXPECTED_SCHEMA=11`）；宿主版本由该脚本推进，以实际部署为准；最近一次审计（v8.1.22）确认该守卫仍无需调整。
+- **自动升级**：`/root/cli-proxy-api/scripts/cpa-auto-update.sh`（cron 每日 04:00；日志在 `scripts/logs/`，状态在 `scripts/state/state.json`）。ABI 守卫基线在同目录 `cpa-auto-update.env`（`EXPECTED_ABI=1`、`EXPECTED_SCHEMA=11`）；宿主版本由该脚本推进，以实际部署为准；最近一次审计（v8.1.31）确认该守卫仍无需调整。
 - **密钥**：`CPA_PLUGIN_SECRET_KEY` 在 compose 的 `environment` 中注入，无需重复添加；`trae_console_password` 保存为 `enc:v1:` 密文，更换密码时用同一密钥重新加密（密钥见 `AGENTS.local.md`）：`printf '%s' '新密码' | CPA_PLUGIN_SECRET_KEY='<密钥>' go run ./cmd/secretbox encrypt`。
-- **备份**：临时备份命名 `*.bak-<时间戳>`，验证通过后即删除；截至 2026-12-12 本插件的备份已全部清理。
+- **备份**：临时备份命名 `*.bak-<时间戳>`，验证通过后即删除；截至 2026-12-18 本插件的备份已全部清理。
 
 ### 发布流程
 
@@ -249,3 +250,14 @@ SSH 链路偶发超时：第 3–5 步应写成一个在服务器端以 `nohup s
 - **验证**：三个插件均 `plugin registered`（本插件 `version=0.6.4`）；宿主与容器内哈希均为 `94d0005c…`；`.shadow/cliproxy-plugin-model-quota-cliproxyapi-94d0005c4218a04b329554057915ec15.so`；面板 HTTP 200（34,674 字节）；重启后无本插件相关 `[warn]`/`[error]`。
 - **收尾**：`*.bak-20261213123811`、`/tmp/mq-*` 上传/脚本/结果文件均已删除，插件目录无残留（同目录 `opencode-cliproxyapi.so`、`trae-cliproxyapi.so` 未动）。
 - **回滚**：在提交 `2374e40` 的父提交 `87f725f` 上构建 v0.6.3（代码与 `35a2d8d` 一致，仅文档差异），按「发布流程」替换重启。
+
+### 发布记录：OpenCode Go/Zen 合并卡片 v0.6.5（2026-12-18 15:11）
+
+- **变更**：线上 `.so` 由 `94d0005c4218a04b329554057915ec158289904d946fdd6496b589a03193ef70`（v0.6.4，SDK v8.1.22）更新为 `00213ba287bc591e865f5ed2f6e9e13e75f75165705d8b674421305aa68bff74`（v0.6.5，SDK v8.1.31，6,582,816 字节）。
+- **内容**：OpenCode Go/Zen 合并为一张标题为 `opencode` 的卡片，卡内分「Go 套餐」「Zen 余额」两段展示，共用一个 `opencode_api_key`；SDK 基线此前已升至 v8.1.31。
+- **源码**：由提交 `9d7fd00` 构建（版本号 0.6.5）。
+- **远端配置**：部署同时将 `/root/cli-proxy-api/etc/cli-proxy-api/config.yaml` 中 `plugins.configs.model-quota-cliproxyapi.deepseek_api_key` 注释停用（YAML 中无生效的 `deepseek_api_key`，原值保留在注释行），重启后确认仍处于停用状态。
+- **过程**：首次部署脚本因版本号提取正则未覆盖 `plugin_name` 字段导致误判并自动回滚（新产物哈希/面板实际正常）；修正校验后重新部署，15:11:03 备份并原子替换重启，15:11:04 插件完成注册。
+- **验证**：三个插件均 `plugin registered`（本插件 `version=0.6.5`，同目录 opencode v1.0.4、trae v0.1.0）；容器内哈希与产物一致；`.shadow/cliproxy-plugin-model-quota-cliproxyapi-00213ba287bc591e865f5ed2f6e9e13e.so`；面板 HTTP 200（36,363 字节）；`deepseek_api_key` 生效行数为 0。
+- **收尾**：`*.bak-20261218151103`、服务器端部署脚本与 `/tmp` 临时文件均已删除，插件目录无残留。
+- **回滚**：在提交 `2374e40` 上构建 v0.6.4（SDK v8.1.22）替换重启；远端 DeepSeek 配置停用需要保留时无需恢复。
