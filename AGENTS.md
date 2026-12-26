@@ -165,18 +165,18 @@ CPA 仓库 `AGENTS.md` 声称 `/v0/management` 已废弃——那**仅针对内�
 
 > 部署状态**只记录在本节**，不要写进 `AGENTS.local.md`——那里只保存主机地址、账号、密钥等敏感信息，这些内容任何情况下都不得复制到本文件、README、提交或日志中。每次部署后更新本节并注明日期。
 
-截至 2026-12-18：
+截至 2026-12-26：
 
 - **部署方式**：docker-compose。compose 文件 `/root/cli-proxy-api/docker-compose.yaml`，容器名 `cli-proxy-api`，镜像 `eceasy/cli-proxy-api`（tag 由自动升级脚本推进，本文件不记录具体宿主版本，以 `docker inspect -f '{{.Config.Image}}' cli-proxy-api` 的实际输出为准）。
 - **CPA 配置**：`/root/cli-proxy-api/etc/cli-proxy-api/config.yaml`（容器内挂载为 `/CLIProxyAPI/config.yaml`）。
 - **插件目录**：`/root/cli-proxy-api/volumes/cli-proxy-api/plugins/linux/amd64`。
-- **已部署插件**：`model-quota-cliproxyapi` v0.6.7（SDK 基线 v8.1.31），`.so` SHA-256 `9263cb76ff50f445c900b2e82cd4f562bb3589e4be9ae95036442e9c7185e112`（6,584,352 字节，2026-12-18 15:49:26 替换并重启）；同目录还有 `opencode-cliproxyapi` v1.0.4、`trae-cliproxyapi` v0.1.0。面板路径 `/v0/resource/plugins/model-quota-cliproxyapi/panel`。版本号随发版手工更新，线上跑的是哪份产物仍以哈希为准。
-- **配置停用**：2026-12-18 起远端 `plugins.configs.model-quota-cliproxyapi.deepseek_api_key` 已注释停用（不再查询 DeepSeek 额度，原值保留在注释行，恢复时取消注释并重启即可）。
+- **已部署插件**：`model-quota-cliproxyapi` v0.6.9（SDK 基线 v8.1.38），`.so` SHA-256 `c36f7e84a7d1295f31272693c1851a5d731eb617b5a5ac4fe38aced1aab04a30`（6,585,776 字节，2026-12-26 14:27:33 替换并重启）；同目录还有 `qoder-cliproxyapi` v0.1.0、`trae-cliproxyapi` v0.1.0。面板路径 `/v0/resource/plugins/model-quota-cliproxyapi/panel`。版本号随发版手工更新，线上跑的是哪份产物仍以哈希为准。
+- **配置停用/开关**：2026-12-18 起远端 `plugins.configs.model-quota-cliproxyapi.deepseek_api_key` 已注释停用（不再查询 DeepSeek 额度，原值保留在注释行，恢复时取消注释并重启即可）。2026-12-26 起远端设置 `trae_show_ai_models: false`（Trae 额度卡片隐藏 `AI/` 开头的模型）。
 - **注意**：插件目录出现 `*.bak-*` 时先确认来源——自动升级脚本留下的备份不属于本插件产物，验证完成前不要当作残留清理。
 - **重启**：`docker restart cli-proxy-api`；要让 compose 环境变量变更生效，用 `cd /root/cli-proxy-api && docker-compose up -d`（docker-compose v5.5.1 可用）。
-- **自动升级**：`/root/cli-proxy-api/scripts/cpa-auto-update.sh`（cron 每日 04:00；日志在 `scripts/logs/`，状态在 `scripts/state/state.json`）。ABI 守卫基线在同目录 `cpa-auto-update.env`（`EXPECTED_ABI=1`、`EXPECTED_SCHEMA=11`）；宿主版本由该脚本推进，以实际部署为准；最近一次审计（v8.1.31）确认该守卫仍无需调整。
+- **自动升级**：`/root/cli-proxy-api/scripts/cpa-auto-update.sh`（cron 每日 04:00；日志在 `scripts/logs/`，状态在 `scripts/state/state.json`）。ABI 守卫基线在同目录 `cpa-auto-update.env`（`EXPECTED_ABI=1`、`EXPECTED_SCHEMA=11`）；宿主版本由该脚本推进，以实际部署为准；最近一次审计（v8.1.38）确认该守卫仍无需调整。
 - **密钥**：`CPA_PLUGIN_SECRET_KEY` 在 compose 的 `environment` 中注入，无需重复添加；`trae_console_password` 保存为 `enc:v1:` 密文，更换密码时用同一密钥重新加密（密钥见 `AGENTS.local.md`）：`printf '%s' '新密码' | CPA_PLUGIN_SECRET_KEY='<密钥>' go run ./cmd/secretbox encrypt`。
-- **备份**：临时备份命名 `*.bak-<时间戳>`，验证通过后即删除；截至 2026-12-18 本插件的备份已全部清理。
+- **备份**：临时备份命名 `*.bak-<时间戳>`，验证通过后即删除；截至 2026-12-26 本插件的备份已全部清理。
 
 ### 发布流程
 
@@ -284,3 +284,16 @@ SSH 链路偶发超时：第 3–5 步应写成一个在服务器端以 `nohup s
 - **验证**：三个插件均 `plugin registered`（本插件 `version=0.6.7`，同目录 opencode v1.0.4、trae v0.1.0）；容器内哈希与产物一致；`.shadow/cliproxy-plugin-model-quota-cliproxyapi-9263cb76ff50f445c900b2e82cd4f562.so`；面板 HTTP 200（37,899 字节）；`deepseek_api_key` 生效行数为 0。
 - **收尾**：`*.bak-20261218154926`、服务器端部署脚本与 `/tmp` 临时文件均已删除，插件目录无残留。
 - **回滚**：在提交 `773620e` 上构建 v0.6.6（SHA-256 `1a36be98…`）替换重启。
+
+### 发布记录：Trae AI/ 模型开关 v0.6.9（2026-12-26 14:27）
+
+- **变更**：线上 `.so` 由 `9263cb76ff50f445c900b2e82cd4f562bb3589e4be9ae95036442e9c7185e112`（v0.6.7，SDK v8.1.31，6,584,352 字节）更新为 `c36f7e84a7d1295f31272693c1851a5d731eb617b5a5ac4fe38aced1aab04a30`（v0.6.9，SDK v8.1.38，6,585,776 字节）。
+- **内容**：新增 `trae_show_ai_models` 布尔配置（默认 `true`）：设为 `false` 时 Trae 额度卡片隐藏 `config_name` 以 `AI/` 开头的在役模型；同时带上 SDK 基线由 v8.1.31 升至 v8.1.38（无代码改造需求，详见审计结论）。
+- **源码**：由提交 `ada5f8b` 构建。
+- **远端配置**：`/root/cli-proxy-api/etc/cli-proxy-api/config.yaml` 的 `plugins.configs.model-quota-cliproxyapi` 下新增 `trae_show_ai_models: false`；`deepseek_api_key` 保持注释停用。
+- **预检**：静默窗口**未成立**——近 10 分钟有持续的 `POST /v1/messages?beta=true` 代理流量（来源 `172.20.0.4`），容器网络命名空间内 `:8317` 已建立连接 3 条；按用户明确部署指令继续执行，由服务器端脚本内置失败回滚兜底。
+- **上传**：pscp 连接超时（与 2026-12-13 相同），改用 plink stdin 流式传输（本地 gzip+base64 → 远端 `base64 -d | gunzip` 落盘 `.so.upload`），远端 sha256sum 与本地一致。
+- **过程**：服务器端 `nohup setsid` 脚本（哈希校验 → 备份插件与配置 → 写入 `trae_show_ai_models: false` → 权限同步原子替换 → 重启 → 容器 IP 就绪探测 → 注册/版本/容器哈希校验，任一步失败自动回滚插件与配置）。14:27:33 替换并重启，14:27:35–39 三个插件依次完成注册，面板就绪。
+- **验证**：三个插件均 `plugin registered`（本插件 `version=0.6.9`，同目录 qoder v0.1.0、trae v0.1.0）；容器内哈希与产物一致；`.shadow/cliproxy-plugin-model-quota-cliproxyapi-c36f7e84a7d1295f31272693c1851a5d.so`；面板 HTTP 200（37,899 字节）；`deepseek_api_key` 生效行数为 0；配置中 `trae_show_ai_models: false` 已生效；重启后无本插件相关 `[warn]`/`[error]`；配置属主权限保持 `root:root 600`。
+- **收尾**：`*.bak-20261226-142733`（插件与配置备份）、服务器端部署脚本与 `/tmp/mq-*` 临时文件均已删除，插件目录无残留。
+- **回滚**：在提交 `a20465b` 上构建 v0.6.8 替换重启（如需回到线上原 v0.6.7 则用提交 `e0edd79`），并删除远端配置中的 `trae_show_ai_models: false` 行后重启。
