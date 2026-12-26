@@ -139,6 +139,44 @@ func TestRunQuotaQueriesTrae(t *testing.T) {
 	}
 }
 
+// traeAIModelClient 在脚本响应的 Trae 额度列表中加入一个 "AI/" 前缀模型。
+type traeAIModelClient struct {
+	scriptedClient
+}
+
+func (c traeAIModelClient) DoHTTPRequest(method, url string, headers map[string][]string, body []byte, timeout time.Duration) ([]byte, error) {
+	if strings.Contains(url, "get_personal_quota") {
+		return []byte(`{"code":0,"user_model_quota":{"custom_model_quota_list":[
+			{"config_name":"glm-5.1","display_name":"GLM-5.1","token_quota":5},
+			{"config_name":"AI/GLM-5.3-Flash","display_name":"11月AI/GLM-5.3-Flash","token_quota":8}
+		]}}`), nil
+	}
+	return c.scriptedClient.DoHTTPRequest(method, url, headers, body, timeout)
+}
+
+// TestRunQuotaQueriesTraeAIModelSwitch 验证 trae_show_ai_models 从配置传递到
+// Trae 查询结果：默认（未配置）显示 AI/ 模型，显式关闭后隐藏。
+func TestRunQuotaQueriesTraeAIModelSwitch(t *testing.T) {
+	defaultCfg := config.Config{TraeConsoleEmail: "ai-default@example.com", TraeConsolePassword: "secret"}
+	shown := runQuotaQueries(traeAIModelClient{}, defaultCfg, 5*time.Second)
+	if len(shown.Errors) != 0 {
+		t.Fatalf("默认配置不应有查询错误: %v", shown.Errors)
+	}
+	if len(shown.Entries) != 2 || shown.Entries[1].Label != "AI/GLM-5.3-Flash" {
+		t.Fatalf("默认应显示 AI/ 模型，得到 %+v", shown.Entries)
+	}
+
+	hide := false
+	hiddenCfg := config.Config{TraeConsoleEmail: "ai-hidden@example.com", TraeConsolePassword: "secret", TraeShowAIModels: &hide}
+	hidden := runQuotaQueries(traeAIModelClient{}, hiddenCfg, 5*time.Second)
+	if len(hidden.Errors) != 0 {
+		t.Fatalf("关闭开关后不应有查询错误: %v", hidden.Errors)
+	}
+	if len(hidden.Entries) != 1 || hidden.Entries[0].Label != "glm-5.1" {
+		t.Fatalf("关闭开关后应隐藏 AI/ 模型，得到 %+v", hidden.Entries)
+	}
+}
+
 // openCodeKeyCaptureClient 记录 OpenCode 两个接口请求携带的 Authorization，
 // 验证 Go 用量与 Zen 余额共用同一个 opencode_api_key。
 type openCodeKeyCaptureClient struct {

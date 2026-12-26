@@ -19,7 +19,7 @@
 - 📊 **同供应商深度聚合**：智谱 GLM 的 5 小时额度、每周额度、月度 MCP 调用次数全部整合于同一张卡片，清晰直观。
 - ⏳ **精确重置倒计时**：清晰显示下次额度重置的具体日期时间以及相对倒计时（如 `重置于 10/18 23:30 (2小时45分后)`）。
 - 🎨 **官方矢量 LOGO 与原生适配**：内联智谱 GLM 彩色几何渐变 LOGO 与 DeepSeek 蓝鲸 LOGO，完全适配 EasyCLIProxyAPI 的浅色与深色主题；插件列表图标同样内嵌于动态库（data URL），不依赖 GitHub 等外部图床。
-- 🏢 **Trae 企业模型额度**：邮箱/密码自动登录控制台并缓存会话，只展示在役企业模型的周期限额、已用比例、重置倒计时与成员用量。
+- 🏢 **Trae 企业模型额度**：邮箱/密码自动登录控制台并缓存会话，只展示在役企业模型的周期限额、已用比例、重置倒计时与成员用量；可通过 `trae_show_ai_models` 开关控制是否显示 `AI/` 开头的模型（默认显示）。
 - 🔐 **配置密文支持**：`trae_console_password` 支持 `enc:v1:` AES-256-GCM 密文，密钥由环境变量 `CPA_PLUGIN_SECRET_KEY` 注入，配置文件中不落明文。
 - 🔑 **标准插件配置支持**：API Key 通过官方生命周期配置钩子（`plugins.configs.model-quota-cliproxyapi`）安全传入，可在客户端界面配置，也可在配置文件中按需指定。
 - 🛡️ **严格遵循 CPA 路由安全规范**：静态界面挂载于资源路由，动态额度查询通过受管理密钥鉴权的管理路由执行，安全可靠。
@@ -36,7 +36,7 @@
 | **Trae Enterprise** | 企业模型当前周期额度（已用/限额 tokens、百分比与重置时间） | `https://console.enterprise.trae.cn`（控制台接口，邮箱/密码自动登录） |
 | *更多供应商* | *架构高度模块化，持续拓展中* | *统一接口抽象* |
 
-> Trae Enterprise 仅展示在役企业模型：控制台对停用/历史轮换模型返回 1 个单位（10,000 tokens）的占位额度，插件会自动过滤；模型名使用 `config_name`，与 trae-cliproxyapi 已发布清单一致。
+> Trae Enterprise 仅展示在役企业模型：控制台对停用/历史轮换模型返回 1 个单位（10,000 tokens）的占位额度，插件会自动过滤；模型名使用 `config_name`，与 trae-cliproxyapi 已发布清单一致。`trae_show_ai_models` 设为 `false` 时隐藏名称以 `AI/` 开头的模型（默认 `true`）。
 >
 > OpenCode 的 `opencode_api_key` 同时查询 Go 套餐用量与 Zen 账户余额。退订 Go 后 `/zen/go/v1/usage` 会返回 `403 + EntitlementError`，这是正常的订阅状态而非查询故障：插件把它渲染为灰色的「未订阅」信息条目，Zen 余额照常显示；只有真正的网络/鉴权故障才会出现在错误区。
 
@@ -50,7 +50,7 @@
 
 #### 方式二：手动离线安装
 
-1. 从 [Releases](https://github.com/sicoolqs/model-quota-cliproxyapi/releases) 下载适合您操作系统的 ZIP 压缩包（如 `model-quota-cliproxyapi_0.6.8_windows_amd64.zip`）。
+1. 从 [Releases](https://github.com/sicoolqs/model-quota-cliproxyapi/releases) 下载适合您操作系统的 ZIP 压缩包（如 `model-quota-cliproxyapi_0.6.9_windows_amd64.zip`）。
 2. 解压并将动态库（Windows 为 `model-quota-cliproxyapi.dll`，Linux 为 `model-quota-cliproxyapi.so`，macOS 为 `model-quota-cliproxyapi.dylib`）放入内核的 `plugins/<GOOS>/<GOARCH>/` 或 `plugins/` 目录。
 
    **实际部署目录示例**（按您的运行环境任选其一）：
@@ -107,6 +107,7 @@
          trae_console_email: "you@example.com"
          trae_console_password: "你的控制台密码"   # 支持 enc:v1: 密文
          # trae_base_url: "https://console.enterprise.trae.cn"   # 默认值，可省略
+         # trae_show_ai_models: true   # 是否显示 "AI/" 开头的模型，设为 false 隐藏
    ```
 
    `trae_console_password` 支持 `enc:v1:` 密文（AES-256-GCM），密钥由环境变量 `CPA_PLUGIN_SECRET_KEY` 注入。生成密文：
@@ -134,7 +135,7 @@ It provides an intuitive, consolidated dashboard to monitor your AI provider acc
 - 📊 **Consolidated Provider View**: All limits for the same provider (e.g. GLM 5-hour limit, weekly limit, MCP calls) are grouped into a single card.
 - ⏳ **Reset Time Countdowns**: Live countdowns indicating when your quota window will replenish (e.g. `Resets at 23:30 (in 2h 45m)`).
 - 🎨 **Official Vector Logos & Dark Mode**: Inline SVG graphics for GLM and DeepSeek, automatically adapting to light and dark themes. The plugin-list icon is embedded in the library as a data URL and never depends on an externally hosted file.
-- 🏢 **Trae Enterprise Quotas**: Automatic console login with email/password and cached sessions; only active enterprise models are shown, with usage progress, reset countdowns and member usage.
+- 🏢 **Trae Enterprise Quotas**: Automatic console login with email/password and cached sessions; only active enterprise models are shown, with usage progress, reset countdowns and member usage. Set `trae_show_ai_models: false` to hide models whose name starts with `AI/`.
 - 🔐 **Encrypted Secrets**: `trae_console_password` supports `enc:v1:` AES-256-GCM ciphertext keyed by `CPA_PLUGIN_SECRET_KEY`, so plugin config never stores the plaintext.
 - 🔑 **Standard Plugin Configuration**: Upstream API keys are configured securely via standard plugin configurations (`plugins.configs.model-quota-cliproxyapi`).
 - 🛡️ **CPA Architecture Compliant**: Strictly adheres to CPA route boundary specifications. Dynamic queries are secured under `/v0/management/...`, and UI assets are cleanly served as static resources.

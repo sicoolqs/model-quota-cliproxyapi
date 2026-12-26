@@ -59,6 +59,30 @@ func TestParseTraeFields(t *testing.T) {
 	}
 }
 
+func TestShowTraeAIModels(t *testing.T) {
+	omitted, errParse := Parse([]byte("trae_console_email: user@example.com\n"))
+	if errParse != nil {
+		t.Fatalf("解析失败: %v", errParse)
+	}
+	if !omitted.ShowTraeAIModels() {
+		t.Error("未配置 trae_show_ai_models 时应默认显示 AI/ 模型")
+	}
+	enabled, errParse := Parse([]byte("trae_show_ai_models: true\n"))
+	if errParse != nil {
+		t.Fatalf("解析失败: %v", errParse)
+	}
+	if !enabled.ShowTraeAIModels() {
+		t.Error("trae_show_ai_models: true 应显示 AI/ 模型")
+	}
+	disabled, errParse := Parse([]byte("trae_show_ai_models: false\n"))
+	if errParse != nil {
+		t.Fatalf("解析失败: %v", errParse)
+	}
+	if disabled.ShowTraeAIModels() {
+		t.Error("trae_show_ai_models: false 应隐藏 AI/ 模型")
+	}
+}
+
 func TestResolveTraeConsolePasswordPlaintext(t *testing.T) {
 	cfg := Config{TraeConsolePassword: "secret"}
 	password, errResolve := cfg.ResolveTraeConsolePassword()

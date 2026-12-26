@@ -81,7 +81,7 @@ var resourceFS embed.FS
 
 const (
 	pluginID      = "model-quota-cliproxyapi"
-	pluginVersion = "0.6.8"
+	pluginVersion = "0.6.9"
 	// panelPath 作为静态资源路由注册 (/v0/resource/plugins/model-quota-cliproxyapi/panel)：仅提供无状态静态 UI。
 	// queryPath 作为受保护的管理路由注册 (/v0/management/plugins/model-quota-cliproxyapi/query)：强制要求管理密钥鉴权。
 	queryPath = "/plugins/" + pluginID + "/query"
@@ -254,6 +254,12 @@ func registrationPayload() map[string]any {
 					"Description": "Trae 企业控制台地址",
 				},
 				{
+					"Name":        "trae_show_ai_models",
+					"Type":        "boolean",
+					"Default":     true,
+					"Description": "Trae 额度卡片是否显示名称以 \"AI/\" 开头的模型（默认显示）",
+				},
+				{
 					"Name":        "timeout_seconds",
 					"Type":        "integer",
 					"Default":     15,
@@ -420,7 +426,7 @@ func runQuotaQueries(client balance.HostClient, cfg config.Config, timeout time.
 				traeRes = providerResult{key: "trae", err: errResolve}
 				return
 			}
-			entries, errQuery := balance.QueryTrae(client, cfg.TraeEndpoint(), cfg.TraeConsoleEmail, password, timeout)
+			entries, errQuery := balance.QueryTrae(client, cfg.TraeEndpoint(), cfg.TraeConsoleEmail, password, timeout, cfg.ShowTraeAIModels())
 			traeRes = providerResult{key: "trae", entries: entries, err: errQuery}
 		}()
 	}

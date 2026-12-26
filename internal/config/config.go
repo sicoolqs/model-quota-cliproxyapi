@@ -27,6 +27,9 @@ type Config struct {
 	TraeConsolePassword string `yaml:"trae_console_password"`
 	// TraeBaseURL 是 Trae 企业控制台地址，留空使用官方默认值。
 	TraeBaseURL string `yaml:"trae_base_url"`
+	// TraeShowAIModels 控制 Trae 额度卡片是否显示名称以 "AI/" 开头的模型。
+	// 未配置（nil）时默认显示，保持与历史版本一致。
+	TraeShowAIModels *bool `yaml:"trae_show_ai_models"`
 	// TimeoutSeconds 是单次上游查询的超时秒数，0 表示使用默认值。
 	TimeoutSeconds int `yaml:"timeout_seconds"`
 }
@@ -79,6 +82,15 @@ func (c Config) TraeEndpoint() string {
 		return trimmed
 	}
 	return DefaultTraeBaseURL
+}
+
+// ShowTraeAIModels 返回是否在 Trae 额度卡片中显示 "AI/" 开头的模型。
+// 未配置时默认 true，保持历史行为不变。
+func (c Config) ShowTraeAIModels() bool {
+	if c.TraeShowAIModels == nil {
+		return true
+	}
+	return *c.TraeShowAIModels
 }
 
 // ResolveTraeConsolePassword 返回控制台登录密码。

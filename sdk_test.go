@@ -110,8 +110,8 @@ func TestRegistrationPayloadDecodesAsHostMetadata(t *testing.T) {
 	if registration.Metadata.Logo != logo.URL {
 		t.Errorf("宿主解码出的 metadata.Logo 不是内嵌图标 logo.URL: %.80q", registration.Metadata.Logo)
 	}
-	if got := len(registration.Metadata.ConfigFields); got != 8 {
-		t.Errorf("ConfigFields 应解码出 8 个字段，得到 %d", got)
+	if got := len(registration.Metadata.ConfigFields); got != 9 {
+		t.Errorf("ConfigFields 应解码出 9 个字段，得到 %d", got)
 	}
 	for _, field := range registration.Metadata.ConfigFields {
 		if field.Name == "" || field.Type == "" {

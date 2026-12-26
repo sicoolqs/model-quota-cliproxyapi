@@ -22,6 +22,9 @@ const (
 	// traeMinActiveQuotaUnits 是在役模型的最小额度单位。控制台用 1 个单位
 	// 作为停用/历史轮换模型的占位值，实际配置了额度的模型都大于 1。
 	traeMinActiveQuotaUnits = traeCount(2)
+	// traeAIModelPrefix 是 Trae 控制台平台预置别名模型的前缀（如 "AI/GLM-5.3-Flash"）。
+	// 是否在额度卡片中展示这类模型由配置 trae_show_ai_models 控制。
+	traeAIModelPrefix = "AI/"
 )
 
 // traeCookieCache 缓存各控制台账号的会话 Cookie（仅进程内存），
@@ -62,7 +65,8 @@ func clearTraeCookie(key string) {
 // QueryTrae 登录 Trae 企业控制台并查询当前周期的企业模型额度。
 // 会话 Cookie 缓存在进程内，登录经单飞去重（并发查询共享同一次登录）；
 // 接口返回鉴权错误时自动重新登录并重试一次。
-func QueryTrae(client HostClient, baseURL, email, password string, timeout time.Duration) ([]Entry, error) {
+// showAIModels 控制是否保留名称以 "AI/" 开头的模型。
+func QueryTrae(client HostClient, baseURL, email, password string, timeout time.Duration, showAIModels bool) ([]Entry, error) {
 	email = strings.TrimSpace(email)
 	if email == "" || password == "" {
 		return nil, fmt.Errorf("未配置 trae_console_email / trae_console_password")
@@ -74,7 +78,7 @@ func QueryTrae(client HostClient, baseURL, email, password string, timeout time.
 		if errEnsure != nil {
 			return nil, errEnsure
 		}
-		entries, errQuery := queryTraeOnce(client, base, cookie, timeout)
+		entries, errQuery := queryTraeOnce(client, base, cookie, timeout, showAIModels)
 		if errQuery == nil {
 			return entries, nil
 		}
@@ -111,7 +115,7 @@ func ensureTraeCookie(client HostClient, base, email, password string, timeout t
 }
 
 // queryTraeOnce 使用已登录的 Cookie 查询周期、额度与当前周期用量。
-func queryTraeOnce(client HostClient, base, cookie string, timeout time.Duration) ([]Entry, error) {
+func queryTraeOnce(client HostClient, base, cookie string, timeout time.Duration, showAIModels bool) ([]Entry, error) {
 	coreBody, errCore := traePost(client, base, cookie, traeCorePath, []byte(`{}`), timeout)
 	if errCore != nil {
 		return nil, fmt.Errorf("Trae 周期信息查询失败: %w", errCore)
@@ -151,7 +155,7 @@ func queryTraeOnce(client HostClient, base, cookie string, timeout time.Duration
 			}
 		}
 	}
-	return ParseTraeQuota(coreBody, quotaBody, usageBody)
+	return ParseTraeQuota(coreBody, quotaBody, usageBody, showAIModels)
 }
 
 // traeLogin 用邮箱/密码登录控制台，返回 X-Cloudide-Tob-Session Cookie。
@@ -221,7 +225,9 @@ func traePost(client HostClient, base, cookie, path string, body []byte, timeout
 
 // ParseTraeQuota 把周期、额度与用量响应解析为每个企业模型的额度条目。
 // usageBody 为空或解析失败时只输出周期限额，不输出已用比例。
-func ParseTraeQuota(coreBody, quotaBody, usageBody []byte) ([]Entry, error) {
+// showAIModels 为 false 时跳过名称以 "AI/" 开头的模型；若因此过滤掉全部
+// 在役模型，返回空条目且不报错（由调用方决定是否展示空卡片）。
+func ParseTraeQuota(coreBody, quotaBody, usageBody []byte, showAIModels bool) ([]Entry, error) {
 	var core TraeCoreResponse
 	if errUnmarshal := json.Unmarshal(coreBody, &core); errUnmarshal != nil {
 		return nil, fmt.Errorf("解析 Trae 周期信息失败: %w", errUnmarshal)
@@ -243,6 +249,7 @@ func ParseTraeQuota(coreBody, quotaBody, usageBody []byte) ([]Entry, error) {
 		resetAtMS = normalizeResetMS(core.Data.ChatEndTime)
 	}
 
+	activeModels := 0
 	entries := make([]Entry, 0, len(quota.UserModelQuota.CustomModelQuotaList))
 	for _, model := range quota.UserModelQuota.CustomModelQuotaList {
 		rawLimit := traeModelLimit(model)
@@ -260,6 +267,10 @@ func ParseTraeQuota(coreBody, quotaBody, usageBody []byte) ([]Entry, error) {
 			label = strings.TrimSpace(model.DisplayName)
 		}
 		if label == "" || label == "-" {
+			continue
+		}
+		activeModels++
+		if !showAIModels && strings.HasPrefix(label, traeAIModelPrefix) {
 			continue
 		}
 		entry := Entry{
@@ -282,7 +293,7 @@ func ParseTraeQuota(coreBody, quotaBody, usageBody []byte) ([]Entry, error) {
 		}
 		entries = append(entries, entry)
 	}
-	if len(entries) == 0 {
+	if activeModels == 0 {
 		return nil, fmt.Errorf("Trae 响应中没有企业模型额度")
 	}
 	return entries, nil

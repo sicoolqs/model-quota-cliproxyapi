@@ -33,10 +33,20 @@ const (
 			{"config_name":"glm-5.1","display_name":"GLM-5.1","config_source":2,"total_token_usage":2500}
 		]}
 	]}`
+
+	traeAIQuotaJSON = `{"code":0,"user_model_quota":{"has_user_quota":true,"custom_model_quota_list":[
+		{"config_name":"glm-5.1","display_name":"GLM-5.1","token_quota":5},
+		{"config_name":"AI/GLM-5.3-Flash","display_name":"11月AI/GLM-5.3-Flash","token_quota":8},
+		{"config_name":"AI/deekseek-v4.1-flash","display_name":"11月AI/deepseek-v4.1-flash","per_user_token_quota":10}
+	]}}`
+
+	traeAIUsageJSON = `{"code":0,"enterprise_model_usages":[
+		{"model_name":"AI/GLM-5.3-Flash","config_source":2,"token_used":40000}
+	]}`
 )
 
 func TestParseTraeQuota(t *testing.T) {
-	entries, errParse := ParseTraeQuota([]byte(traeCoreJSON), []byte(traeQuotaJSON), []byte(traeUsageJSON))
+	entries, errParse := ParseTraeQuota([]byte(traeCoreJSON), []byte(traeQuotaJSON), []byte(traeUsageJSON), true)
 	if errParse != nil {
 		t.Fatalf("ParseTraeQuota 失败: %v", errParse)
 	}
@@ -69,7 +79,7 @@ func TestParseTraeQuota(t *testing.T) {
 }
 
 func TestParseTraeQuotaMemberUsageFallback(t *testing.T) {
-	entries, errParse := ParseTraeQuota([]byte(traeCoreJSON), []byte(traeQuotaJSON), []byte(traeMemberUsageJSON))
+	entries, errParse := ParseTraeQuota([]byte(traeCoreJSON), []byte(traeQuotaJSON), []byte(traeMemberUsageJSON), true)
 	if errParse != nil {
 		t.Fatalf("ParseTraeQuota 失败: %v", errParse)
 	}
@@ -83,7 +93,7 @@ func TestParseTraeQuotaMemberUsageFallback(t *testing.T) {
 }
 
 func TestParseTraeQuotaWithoutUsage(t *testing.T) {
-	entries, errParse := ParseTraeQuota([]byte(traeCoreJSON), []byte(traeQuotaJSON), nil)
+	entries, errParse := ParseTraeQuota([]byte(traeCoreJSON), []byte(traeQuotaJSON), nil, true)
 	if errParse != nil {
 		t.Fatalf("ParseTraeQuota 失败: %v", errParse)
 	}
@@ -102,14 +112,55 @@ func TestParseTraeQuotaWithoutUsage(t *testing.T) {
 }
 
 func TestParseTraeQuotaErrors(t *testing.T) {
-	if _, errParse := ParseTraeQuota([]byte(traeCoreJSON), []byte(`{"code":0,"user_model_quota":{"custom_model_quota_list":[]}}`), nil); errParse == nil {
+	if _, errParse := ParseTraeQuota([]byte(traeCoreJSON), []byte(`{"code":0,"user_model_quota":{"custom_model_quota_list":[]}}`), nil, true); errParse == nil {
 		t.Fatal("无企业模型额度时应返回错误")
 	}
-	if _, errParse := ParseTraeQuota([]byte(`{"code":1002,"message":"token expired"}`), []byte(traeQuotaJSON), nil); errParse == nil {
+	if _, errParse := ParseTraeQuota([]byte(`{"code":1002,"message":"token expired"}`), []byte(traeQuotaJSON), nil, true); errParse == nil {
 		t.Fatal("周期接口错误码应返回错误")
 	}
-	if _, errParse := ParseTraeQuota([]byte(traeCoreJSON), []byte(`not-json`), nil); errParse == nil {
+	if _, errParse := ParseTraeQuota([]byte(traeCoreJSON), []byte(`not-json`), nil, true); errParse == nil {
 		t.Fatal("非法 JSON 应返回错误")
+	}
+}
+
+// TestParseTraeQuotaShowAIModels 锁定 trae_show_ai_models 开关语义：
+// 开启时保留 "AI/" 前缀模型，关闭时过滤，且用量仍按 config_name 正确匹配。
+func TestParseTraeQuotaShowAIModels(t *testing.T) {
+	shown, errParse := ParseTraeQuota([]byte(traeCoreJSON), []byte(traeAIQuotaJSON), []byte(traeAIUsageJSON), true)
+	if errParse != nil {
+		t.Fatalf("开启开关时解析失败: %v", errParse)
+	}
+	if len(shown) != 3 {
+		t.Fatalf("开启开关应返回 3 条模型，得到 %d", len(shown))
+	}
+	if shown[1].Label != "AI/GLM-5.3-Flash" {
+		t.Errorf("第二条应为 AI/GLM-5.3-Flash，得到 %q", shown[1].Label)
+	}
+	if shown[1].UsedPercent == nil || *shown[1].UsedPercent != 50 {
+		t.Errorf("AI/GLM-5.3-Flash 已用应为 50%%，得到 %v", shown[1].UsedPercent)
+	}
+
+	hidden, errParse := ParseTraeQuota([]byte(traeCoreJSON), []byte(traeAIQuotaJSON), []byte(traeAIUsageJSON), false)
+	if errParse != nil {
+		t.Fatalf("关闭开关时解析失败: %v", errParse)
+	}
+	if len(hidden) != 1 || hidden[0].Label != "glm-5.1" {
+		t.Fatalf("关闭开关应只保留非 AI/ 模型，得到 %+v", hidden)
+	}
+}
+
+// TestParseTraeQuotaHideAIModelsAllFiltered 验证仅剩被隐藏模型时不报错，
+// 返回空条目（区别于响应中本就没有在役模型的错误）。
+func TestParseTraeQuotaHideAIModelsAllFiltered(t *testing.T) {
+	quota := `{"code":0,"user_model_quota":{"has_user_quota":true,"custom_model_quota_list":[
+		{"config_name":"AI/GLM-5.3-Flash","display_name":"11月AI/GLM-5.3-Flash","token_quota":8}
+	]}}`
+	entries, errParse := ParseTraeQuota([]byte(traeCoreJSON), []byte(quota), nil, false)
+	if errParse != nil {
+		t.Fatalf("全部模型被开关隐藏时不应报错: %v", errParse)
+	}
+	if len(entries) != 0 {
+		t.Errorf("期望 0 条条目，得到 %+v", entries)
 	}
 }
 
@@ -150,7 +201,7 @@ func TestQueryTraeLoginAndQuota(t *testing.T) {
 			return nil, nil, fmt.Errorf("unexpected path %s", path)
 		}
 	}}
-	entries, errQuery := QueryTrae(client, base+"/", "user@example.com", "secret", 5*time.Second)
+	entries, errQuery := QueryTrae(client, base+"/", "user@example.com", "secret", 5*time.Second, true)
 	if errQuery != nil {
 		t.Fatalf("QueryTrae 失败: %v", errQuery)
 	}
@@ -205,7 +256,7 @@ func TestQueryTraeConcurrentSharedLogin(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			entries, errQuery := QueryTrae(client, base, "concurrent@example.com", "secret", 5*time.Second)
+			entries, errQuery := QueryTrae(client, base, "concurrent@example.com", "secret", 5*time.Second, true)
 			if errQuery != nil {
 				t.Errorf("并发查询失败: %v", errQuery)
 				return
@@ -245,7 +296,7 @@ func TestQueryTraeReloginOnExpiredCookie(t *testing.T) {
 			return nil, nil, fmt.Errorf("unexpected path %s", path)
 		}
 	}}
-	entries, errQuery := QueryTrae(client, base, "relogin@example.com", "secret", time.Second)
+	entries, errQuery := QueryTrae(client, base, "relogin@example.com", "secret", time.Second, true)
 	if errQuery != nil {
 		t.Fatalf("Cookie 失效后应自动重登，实际失败: %v", errQuery)
 	}
@@ -272,7 +323,7 @@ func TestQueryTraeUsageFailureKeepsQuota(t *testing.T) {
 			return nil, nil, &UpstreamError{StatusCode: 500, Message: "usage unavailable"}
 		}
 	}}
-	entries, errQuery := QueryTrae(client, base, "usage-fail@example.com", "secret", time.Second)
+	entries, errQuery := QueryTrae(client, base, "usage-fail@example.com", "secret", time.Second, true)
 	if errQuery != nil {
 		t.Fatalf("用量失败不应影响额度查询: %v", errQuery)
 	}
@@ -282,10 +333,10 @@ func TestQueryTraeUsageFailureKeepsQuota(t *testing.T) {
 }
 
 func TestQueryTraeMissingCredentials(t *testing.T) {
-	if _, errQuery := QueryTrae(traeStubClient{}, "https://example.com", "", "secret", time.Second); errQuery == nil {
+	if _, errQuery := QueryTrae(traeStubClient{}, "https://example.com", "", "secret", time.Second, true); errQuery == nil {
 		t.Fatal("缺 trae_console_email 应返回错误")
 	}
-	if _, errQuery := QueryTrae(traeStubClient{}, "https://example.com", "user@example.com", "", time.Second); errQuery == nil {
+	if _, errQuery := QueryTrae(traeStubClient{}, "https://example.com", "user@example.com", "", time.Second, true); errQuery == nil {
 		t.Fatal("缺 trae_console_password 应返回错误")
 	}
 }
@@ -296,7 +347,7 @@ func TestQueryTraeLoginWithoutSessionCookie(t *testing.T) {
 	client := traeStubClient{base: base, onCall: func(path string, headers map[string][]string, body []byte) ([]byte, map[string][]string, error) {
 		return []byte(`{"code":0}`), nil, nil
 	}}
-	if _, errQuery := QueryTrae(client, base, "no-cookie@example.com", "secret", time.Second); errQuery == nil {
+	if _, errQuery := QueryTrae(client, base, "no-cookie@example.com", "secret", time.Second, true); errQuery == nil {
 		t.Fatal("登录响应缺少会话 Cookie 应返回错误")
 	}
 }

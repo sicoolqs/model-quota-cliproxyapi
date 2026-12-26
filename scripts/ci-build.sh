@@ -6,7 +6,7 @@ GOOS=$(go env GOHOSTOS)
 
 case "${GITHUB_REF:-}" in
   refs/tags/v*) VERSION=${GITHUB_REF#refs/tags/v} ;;
-  *) VERSION=0.6.8 ;;
+  *) VERSION=0.6.9 ;;
 esac
 
 case $GOOS in
