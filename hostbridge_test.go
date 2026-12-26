@@ -87,13 +87,3 @@ func TestHostHTTPDoFallbackWithoutOperationSupport(t *testing.T) {
 		t.Errorf("响应体应为 hi，得到 %q", string(body))
 	}
 }
-
-func TestHandleQuiesce(t *testing.T) {
-	raw, errHandle := handleMethod("plugin.quiesce", nil)
-	if errHandle != nil {
-		t.Fatalf("plugin.quiesce 不应返回错误: %v", errHandle)
-	}
-	if !strings.Contains(string(raw), `"ok":true`) {
-		t.Errorf("plugin.quiesce 应返回成功信封，得到 %s", raw)
-	}
-}

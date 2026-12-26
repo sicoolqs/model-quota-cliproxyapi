@@ -4,7 +4,6 @@ package main
 // 真实请求由宿主执行，代理、传输策略与请求日志沿用内核设置。
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -169,13 +168,4 @@ func truncate(text string, max int) string {
 		return text
 	}
 	return string(runes[:max]) + "…"
-}
-
-// compactJSON 去除 JSON 无关空白（调试与日志用）。
-func compactJSON(raw []byte) string {
-	var buffer bytes.Buffer
-	if errCompact := json.Compact(&buffer, raw); errCompact != nil {
-		return string(raw)
-	}
-	return buffer.String()
 }

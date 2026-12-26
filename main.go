@@ -1,6 +1,6 @@
 // model-quota-cliproxyapi 是 CLIProxyAPI 的原生动态库插件：
-// 实时查询智谱 GLM Coding Plan 用量、DeepSeek 账户余额、OpenCode Zen（Go 套餐
-// 用量与账户余额）与 Trae 企业模型额度，并通过插件自带 Management API 资源页面
+// 实时查询智谱 GLM Coding Plan 用量、DeepSeek 账户余额、OpenCode（Go 套餐用量
+// 与 Zen 账户余额）与 Trae 企业模型额度，并通过插件自带 Management API 资源页面
 // 展示。请求统一经 host.http.do 宿主回调发出。
 package main
 

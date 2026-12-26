@@ -61,7 +61,7 @@ func TestPanelRendersNoticeEntries(t *testing.T) {
 	}
 }
 
-// TestPanelMergesOpenCodeCards 锁定 OpenCode Go 与 Zen 合并为一张标题为 opencode 的卡片，
+// TestPanelMergesOpenCodeCards 锁定 OpenCode Go 与 Zen 合并为一张标题为 OpenCode 的卡片，
 // 卡内分别展示 Go 套餐与 Zen 余额，两者共用同一个 opencode_api_key。
 func TestPanelMergesOpenCodeCards(t *testing.T) {
 	page := readPanel(t)

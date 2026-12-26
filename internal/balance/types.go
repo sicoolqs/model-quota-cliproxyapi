@@ -10,7 +10,7 @@ import (
 
 // Entry 是一条归一化的额度/余额记录。
 type Entry struct {
-	// Provider 是供应商标识：glm、deepseek、opencode-go 或 opencode-zen。
+	// Provider 是供应商标识：glm、deepseek、opencode-go、opencode-zen 或 trae。
 	Provider string `json:"provider"`
 	// Label 是展示名，如 "5小时额度"。
 	Label string `json:"label"`

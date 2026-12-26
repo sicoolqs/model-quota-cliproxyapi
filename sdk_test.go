@@ -70,13 +70,6 @@ func TestRegistrationLogoIsEmbedded(t *testing.T) {
 	}
 }
 
-// TestABIVersionMatchesSDK 确保初始化时写入宿主的 ABI 版本与 SDK 常量一致。
-func TestABIVersionMatchesSDK(t *testing.T) {
-	if pluginabi.ABIVersion != 1 {
-		t.Logf("SDK ABI 版本已更新为 %d，请确认 C 结构体兼容性", pluginabi.ABIVersion)
-	}
-}
-
 // TestRegistrationPayloadDecodesAsHostMetadata 模拟宿主按 pluginapi.Metadata 解码注册载荷，
 // 确保字段名与类型完全匹配；未被 SDK 结构覆盖的扩展字段（如 Description）会被宿主忽略。
 func TestRegistrationPayloadDecodesAsHostMetadata(t *testing.T) {

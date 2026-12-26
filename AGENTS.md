@@ -77,7 +77,7 @@ git push origin main
 
 本插件基于 CLIProxyAPI v8 插件体系（当前插件最后完成审计的基线：2026-12-25 `v8.1.38`）。适配新版 CPA 时按本清单重跑合规审计，审计完成后用新结论替换本节，只保留最新一次审计信息。
 
-**2026-12-25（v8.1.38）审计结论**：`ABIVersion` 仍为 1；`SchemaVersionRawManagementResponse` 仍为 6；`SchemaVersion` 仍为 **16**（`sdk/pluginabi/types.go` 与 v8.1.35 的 SHA-256 完全相同：`B074204D3291D5CCA40F0D066AE722310A7DAC5653CE7CB5984933B1D3D36FE9`）。v8.1.36–v8.1.38 无任何 `plugin` 标题的提交，逐文件核对 `internal/pluginhost` 后仅两个非测试文件有变化，均不触及本插件路径：(1) `http_bridge.go`（+27/-1）新增 `hostUsageTransport`（`http.RoundTripper` 包装，调 `observer.ObserveHTTP(req)` 记录每次尝试的上游目标，对应 `feat(usage): expose observed upstream targets per attempt`）与 `hostHTTPClient.upstream` 字段——本插件走 `host.http.do` RPC 回调（`handleHostHTTPDo` 里 `newHTTPClientWithProxy(nil, ...)` 的 `upstream` 为 nil，回落到 `usage.UpstreamObserverFromContext(operation.ctx)`，管理回调上下文无 observer 注入，`observer == nil`，`client.Transport` 不包装，行为与 v8.1.35 一致）；即使将来带 observer 也只是只读观测请求 URL，不修改请求/响应/重定向；(2) `adapters_executors.go` 的 executor 流式路径把 `reporter.Upstream.WithContext(ctx)` 注入上下文并在 `buildExecutorRequestForCall` 传入 client——本插件不是 executor，不涉及。`management.go`、`loader_unix.go`、`loader_windows.go`、`host.go`、`rpc_schema.go`、`rpc_client.go`、`quota_provider.go`、`abi.go`、`http_operation_bridge.go`、`shadow*.go`、`platform.go`、`snapshot.go`、`stream_bridge.go` 全部逐字节一致；`sdk/pluginapi`、`sdk/pluginhost` 非测试文件无变化；`internal/api/server_management.go`、`api/server_management_v8.go`、`api/mux_listener.go`、`handlers/management/plugins.go` 逐字节一致，`handlers/management` 下仅 `api_tools.go` 与 `auth_files_provider_oauth.go` 有改动（与插件路由无关）。v8.1.36–v8.1.38 的其余改动为 Claude Opus/Sonnet 5.6 模型能力、Antigravity Unified OAuth、Claude CLI 指纹基线、Devin/Copilot 目录、translator/session 修复等，与本插件无关。ABI v2 状态不变：v1 入口仍是加载器回退目标，本插件继续走 v1 路径，**无需跟进**。**无需任何代码改造**。SDK 依赖已升级至 `v8.1.38`（实测 `go get` + `go mod tidy` + `CGO_ENABLED=1 go test ./...` 全绿，zig glibc 2.17 交叉编译通过；`go.mod` 除 CPA 版本行外无变化，`moego` 仍为 v0.1.0-alpha.6），`cpa-auto-update.env` 的 `EXPECTED_ABI=1` / `EXPECTED_SCHEMA=11` **无需调整**（ABI 未变；schema 16 的能力对本插件全部可选）。线上 v0.6.7 产物仍以 SDK v8.1.31 构建并正常服务，新基线随下次发版生效。
+**2026-12-25（v8.1.38）审计结论**：`ABIVersion` 仍为 1；`SchemaVersionRawManagementResponse` 仍为 6；`SchemaVersion` 仍为 **16**（`sdk/pluginabi/types.go` 与 v8.1.35 的 SHA-256 完全相同：`B074204D3291D5CCA40F0D066AE722310A7DAC5653CE7CB5984933B1D3D36FE9`）。v8.1.36–v8.1.38 无任何 `plugin` 标题的提交，逐文件核对 `internal/pluginhost` 后仅两个非测试文件有变化，均不触及本插件路径：(1) `http_bridge.go`（+27/-1）新增 `hostUsageTransport`（`http.RoundTripper` 包装，调 `observer.ObserveHTTP(req)` 记录每次尝试的上游目标，对应 `feat(usage): expose observed upstream targets per attempt`）与 `hostHTTPClient.upstream` 字段——本插件走 `host.http.do` RPC 回调（`handleHostHTTPDo` 里 `newHTTPClientWithProxy(nil, ...)` 的 `upstream` 为 nil，回落到 `usage.UpstreamObserverFromContext(operation.ctx)`，管理回调上下文无 observer 注入，`observer == nil`，`client.Transport` 不包装，行为与 v8.1.35 一致）；即使将来带 observer 也只是只读观测请求 URL，不修改请求/响应/重定向；(2) `adapters_executors.go` 的 executor 流式路径把 `reporter.Upstream.WithContext(ctx)` 注入上下文并在 `buildExecutorRequestForCall` 传入 client——本插件不是 executor，不涉及。`management.go`、`loader_unix.go`、`loader_windows.go`、`host.go`、`rpc_schema.go`、`rpc_client.go`、`quota_provider.go`、`abi.go`、`http_operation_bridge.go`、`shadow*.go`、`platform.go`、`snapshot.go`、`stream_bridge.go` 全部逐字节一致；`sdk/pluginapi`、`sdk/pluginhost` 非测试文件无变化；`internal/api/server_management.go`、`api/server_management_v8.go`、`api/mux_listener.go`、`handlers/management/plugins.go` 逐字节一致，`handlers/management` 下仅 `api_tools.go` 与 `auth_files_provider_oauth.go` 有改动（与插件路由无关）。v8.1.36–v8.1.38 的其余改动为 Claude Opus/Sonnet 5.6 模型能力、Antigravity Unified OAuth、Claude CLI 指纹基线、Devin/Copilot 目录、translator/session 修复等，与本插件无关。ABI v2 状态不变：v1 入口仍是加载器回退目标，本插件继续走 v1 路径，**无需跟进**。**无需任何代码改造**。SDK 依赖已升级至 `v8.1.38`（实测 `go get` + `go mod tidy` + `CGO_ENABLED=1 go test ./...` 全绿，zig glibc 2.17 交叉编译通过；`go.mod` 除 CPA 版本行外无变化，`moego` 仍为 v0.1.0-alpha.6），`cpa-auto-update.env` 的 `EXPECTED_ABI=1` / `EXPECTED_SCHEMA=11` **无需调整**（ABI 未变；schema 16 的能力对本插件全部可选）。v0.6.9 已基于该基线构建并部署（见下方发布记录）。
 
 ### 关于 `/v0/management` 的「废弃」注记（不要误读）
 
@@ -181,10 +181,10 @@ CPA 仓库 `AGENTS.md` 声称 `/v0/management` 已废弃——那**仅针对内�
 ### 发布流程
 
 1. 在原仓库目录构建 `dist/model-quota-cliproxyapi.so`（zig，glibc 2.17，命令见上文），记下 SHA-256。哈希只在**同一目录、同一类检出**里重建才可复现，换目录或换检出都会得到不同哈希，不能据此判定产物被改动：同一提交换个目录构建，哈希就变（`-trimpath` 消不掉；2026-11-29 实测在临时 worktree 构建得到 `1ab57ff0…`，原目录构建为 `89e080d9…`）；面板页面 `resources/index.html` 也没有钉行尾，Windows autocrlf 检出是 CRLF、Linux 检出是 LF。
-2. 上传到插件目录下的临时文件名 `model-quota-cliproxyapi.so.upload`，远端 `sha256sum` 必须与本地一致。
-3. 等到静默窗口再切换，避免打断在途请求：`docker logs --since 10m` 近期没有代理请求，且容器网络命名空间里到 `:8317` 的已建立 TCP 连接为 0（`nsenter -t <容器 PID> -n ss -tn state established '( sport = :8317 )'`）。
+2. 上传到插件目录下的临时文件名 `model-quota-cliproxyapi.so.upload`，远端 `sha256sum` 必须与本地一致。`pscp` 对该链路常连接超时，可改用 plink stdin 流式传输：本地 `gzip -c <so> | base64 -w0` 管道给远端 `base64 -d | gunzip > ...so.upload`。
+3. 等到静默窗口再切换，避免打断在途请求：`docker logs --since 10m` 近期没有代理请求，且容器网络命名空间里到 `:8317` 的已建立 TCP 连接为 0（`nsenter -t <容器 PID> -n ss -tn state established '( sport = :8317 )'`）。若用户明确要求立即发布而窗口不成立，应在发布记录中注明。
 4. `cp -p` 把原文件备份为 `*.bak-<时间戳>`，用 `chown --reference` / `chmod --reference` 同步属主与权限后 `mv -f` 原子替换。
-5. `docker restart cli-proxy-api`，等 HTTP 就绪（实测从替换到就绪约 17 秒），然后逐项验证（见下）；验证失败就把备份 `mv` 回去并再次重启。就绪探测必须用容器 IP（`docker inspect` 查），该容器没有端口映射，宿主上的 `127.0.0.1:8317` 连不上——2026-12-12 的发布脚本曾因此误判。
+5. `docker restart cli-proxy-api`，等 HTTP 就绪（通常数秒至十几秒），然后逐项验证（见下）；验证失败就把备份 `mv` 回去并再次重启。就绪探测必须用容器 IP（`docker inspect` 查），该容器没有端口映射，宿主上的 `127.0.0.1:8317` 连不上——2026-12-12 的发布脚本曾因此误判。
 6. 验证通过后删除备份与临时文件。
 
 SSH 链路偶发超时：第 3–5 步应写成一个在服务器端以 `nohup setsid` 运行的脚本（内置失败自动回滚），本地只轮询它写出的结果文件，这样连接中断不会让发布停在半途。
@@ -192,108 +192,34 @@ SSH 链路偶发超时：第 3–5 步应写成一个在服务器端以 `nohup s
 ### 验证要点
 
 - 宿主只有在 `plugins.configs.<插件ID>.enabled: true` 时才会加载插件（`pluginhost/host.go`，缺省配置为 disabled），所以日志出现 `plugin loaded plugin_id=<ID>` 即证明「文件名 = configs 键」匹配成功；`.shadow/` 下的副本名为 `cliproxy-plugin-<插件ID>-<SHA-256 前 32 位>.so`，可用来确认线上实际加载的是哪份产物。
-- 每次发布逐项确认：`docker logs` 里三个插件都出现 `plugin registered`；`docker exec cli-proxy-api sha256sum /CLIProxyAPI/plugins/linux/amd64/model-quota-cliproxyapi.so` 与产物一致；从宿主机经容器 IP 请求面板返回 HTTP 200。启动后的 `[warn]` 日志是宿主内置的非聊天模型目录提示（约 31 条），属正常现象。
+- 每次发布逐项确认：`docker logs` 里所有已启用插件都出现 `plugin registered`（本插件版本号与产物一致）；`docker exec cli-proxy-api sha256sum /CLIProxyAPI/plugins/linux/amd64/model-quota-cliproxyapi.so` 与产物一致；从宿主机经容器 IP 请求面板返回 HTTP 200。启动后的 `[warn]` 日志多为宿主内置的非聊天模型目录提示，属正常现象，只需确认本插件无告警。
 - 管理查询路由需要 management secret-key；`config.yaml` 里的 `management.secret-key` 是 bcrypt 哈希（`$2a$`），**无法用于自动化调用管理路由**。端到端查询只能由持有明文密钥的人在浏览器里验证，或从 `gin_logger` 日志里看 `GET /v0/management/plugins/model-quota-cliproxyapi/query` 的状态码与耗时。不要用猜测或错误的密钥、也不要用无密钥请求试探：会触发宿主对来源 IP 的临时封禁，而且无密钥请求对已存在或不存在的路径都返回 401，探测得不到任何信息。
 - 容器网络为 `public-gateway`（无端口映射），端口 8317；从宿主机直连容器 IP（用 `docker inspect` 查）可访问无需鉴权的资源路由。`gin_logger` 日志里的来源 IP：经 caddy 的请求来自外部用户，网关地址（如 `172.20.0.1`）是宿主机自己发起的请求。
-
-### 发布记录：内嵌图标（2026-11-29 22:50）
-
-- **变更**：线上 `.so` 由 `b8df990b2f5be1bd8e11f1b874b4924e729534e5d63cdcf2eb869422b799da2e`（外链图标构建，6,570,088 字节）更新为 `89e080d944241eaef4120183f244818c4da9cb61a86304135a7acb01f91eafa7`（内嵌图标构建，6,572,920 字节），版本号仍为 0.6.0。
-- **源码**：由提交 `7230b97` 构建；同日在原仓库目录从该提交重建，哈希与线上一致。
-- **预检**：最近 10 分钟只有管理面板请求，到 `:8317` 的已建立连接为 0。
-- **过程**：按「发布流程」执行；22:50:32 替换，22:50:49 HTTP 就绪，不可用约 17 秒。
-- **验证**：三个插件均出现 `plugin registered`（本插件 `version=0.6.0`）；容器内哈希与产物一致；`.shadow/cliproxy-plugin-model-quota-cliproxyapi-89e080d944241eaef4120183f244818c.so`；面板 HTTP 200；启动告警与上一次启动类型相同，本插件无告警。管理接口的 `logo` 字段需要明文管理密钥，没有在远端直接读取；同一份产物已在本地 CPA v8.1.8 上验证。
-- **收尾**：临时备份与 `/tmp` 下的发布脚本已删除。
-- **回滚**：在原仓库目录从提交 `400f748` 重建上一版，按「发布流程」替换并重启，以重建后的实际哈希为准；只回退插件列表图标。`7230b97` 推送后仓库根目录不再有 `logo.svg`，上一版引用的外链图标会 404，回滚后插件列表回落为通用图标。
-
-### 发布记录：OpenCode 退订信息态（2026-12-05 13:56）
-
-- **变更**：线上 `.so` 由 `89e080d944241eaef4120183f244818c4da9cb61a86304135a7acb01f91eafa7`（v0.6.0，6,572,920 字节）更新为 `15dfdbf4cc388417eb036ff416a6b67b7d45d38e6df62fd0ae91396e7e71058e`（v0.6.1，6,576,696 字节）。
-- **内容**：OpenCode Go 退订（403 + `EntitlementError`）与订阅到期后的空记录改为灰色「未订阅」信息条目，不再写入 `report.Errors`；面板空状态不再显示「正在获取数据...」；SDK 基线升至 CPA `v8.1.15`（`pluginabi` 与 v8.1.8 逐字节一致）。
-- **源码**：由提交 `24bbc4e` 构建，同日在原仓库目录从该提交重建，哈希与线上一致。
-- **预检**：**按用户明确要求跳过静默窗口检查**（此前脚本因客户端空闲 keep-alive 长连接导致 `:8317` 已建立连接数长期为 1、静默窗口始终不成立而卡住）。这是对本节流程第 3 步的一次性豁免，后续发布仍应先尝试取得静默窗口。
-- **过程**：13:56:13 备份并原子替换，13:56:26 HTTP 就绪，不可用约 13 秒。
-- **验证**：三个插件均出现 `plugin registered`（本插件 `version=0.6.1`）；容器内哈希与产物一致；`.shadow/cliproxy-plugin-model-quota-cliproxyapi-15dfdbf4cc388417eb036ff416a6b67b.so`；面板 HTTP 200（34,674 字节，含「暂无可展示的额度数据」与 `quota-row.notice` / `status-badge muted` 新样式）；重启后无本插件相关 `[warn]`/`[error]`。
-- **收尾**：临时备份、服务器端发布脚本、本机临时脚本均已删除；服务器上没有 `*.bak-*` 残留。
-- **回滚**：从提交 `24bbc4e` 的父提交 `4859b32` 构建 v0.6.0，按「发布流程」替换并重启；或直接用 `git revert 24bbc4e`。
-
-### 发布记录：SDK 基线升至 v8.1.18（2026-12-08 16:22）
-
-- **变更**：线上 `.so` 由 `15dfdbf4cc388417eb036ff416a6b67b7d45d38e6df62fd0ae91396e7e71058e`（v0.6.1，SDK v8.1.15）更新为 `1634552fe6453b1e47c48cc2005ba311c3634611efadabed5caaaeb1e458f770`（v0.6.2，SDK v8.1.18）。产物字节数与 v0.6.1 相同（6,576,696），哈希因基线不同而不同。
-- **内容**：**零代码改动**，仅 SDK 依赖与版本号。v8.1.18 的 `SchemaVersion=12` 新增能力全为可选 compaction（本插件不声明），`ABIVersion=1`、`SchemaVersionRawManagementResponse=6`、管理面源码逐字节未变。
-- **源码**：由提交 `7b67468` 构建，同日在原仓库目录从该提交重建，哈希与线上一致。
-- **预检**：**按用户明确要求跳过静默窗口检查**，直接替换重启（同 2026-12-05 的一次性豁免）。
-- **前置发现**：部署前宿主已由自动升级脚本推进，插件基线升级与宿主对齐。
-- **过程**：16:22:29 备份并原子替换，16:22:42 HTTP 就绪，不可用约 13 秒。
-- **验证**：三个插件均 `plugin registered`（本插件 `version=0.6.2`；同目录 opencode 已升到 v1.0.3、trae v0.1.0）；容器内哈希与产物一致；`.shadow/cliproxy-plugin-model-quota-cliproxyapi-1634552fe6453b1e47c48cc2005ba311.so`；面板 HTTP 200（34,674 字节，退订信息态样式仍在）；重启后无本插件相关 `[warn]`/`[error]`。
-- **收尾**：本次 `*.bak-20261208-162229` 已删除，服务器端发布脚本 `/root/deploy-062.sh` 已删除。目录中 `opencode-cliproxyapi.so.bak-1.0.2` 属自动升级脚本，未动。
-- **回滚**：在提交 `7b67468` 的父提交上构建 v0.6.1（SDK v8.1.15），或在原目录 `go get github.com/router-for-me/CLIProxyAPI/v8@v8.1.15` 后重建；回滚插件基线不影响宿主运行（宿主版本以实际部署为准）。
-
-### 发布记录：SDK 基线升至 v8.1.22（2026-12-12 10:05）
-
-- **变更**：线上 `.so` 由 `1634552fe6453b1e47c48cc2005ba311c3634611efadabed5caaaeb1e458f770`（v0.6.2，SDK v8.1.18）更新为 `a43cbc038d881b488e696df84ab20ada5d5e839ae2441fff4346d40184d21115`（v0.6.3，SDK v8.1.22）。产物字节数仍为 6,576,696，哈希因基线不同而不同。
-- **内容**：**零代码改动**，仅 SDK 依赖与版本号。v8.1.22 的 `SchemaVersion=13` 新增能力全部可选（response/stream 拦截器省略请求体），本插件不声明；`ABIVersion=1`、`SchemaVersionRawManagementResponse=6`，管理面源码逐字节未变。详见上文 2026-12-12 审计结论。
-- **源码**：由提交 `35a2d8d` 构建。
-- **预检**：**按用户明确要求跳过静默窗口检查**，直接替换重启（同 2026-12-05、2026-12-08 的一次性豁免）。
-- **过程**：10:05:54 备份并原子替换后重启。部署脚本把就绪探测写成宿主 `127.0.0.1:8317`（该容器无端口映射），探测必然失败；脚本被终止后改用容器 IP 手动完成验证，未触发回滚。
-- **验证**：三个插件均 `plugin registered`（本插件 `version=0.6.3`）；宿主与容器内哈希均为 `a43cbc03…`；`.shadow/cliproxy-plugin-model-quota-cliproxyapi-a43cbc038d881b488e696df84ab20ada.so`；面板 HTTP 200（34,674 字节）。
-- **收尾**：`*.bak-20261212100554`、服务器端发布脚本与 `/tmp` 临时文件均已删除，插件目录无残留。
-- **回滚**：在提交 `35a2d8d` 的父提交 `6b9b92c` 上构建 v0.6.2（SDK v8.1.18）替换重启；回滚插件基线不影响宿主运行。
-
-### 发布记录：登录单飞与查询单飞 v0.6.4（2026-12-13 12:38）
-
-- **变更**：线上 `.so` 由 `a43cbc038d881b488e696df84ab20ada5d5e839ae2441fff4346d40184d21115`（v0.6.3）更新为 `94d0005c4218a04b329554057915ec158289904d946fdd6496b589a03193ef70`（v0.6.4，6,581,056 字节）。
-- **内容**：Trae 控制台登录键级单飞（`balance/trae.go` 的 `ensureTraeCookie` + `traeLoginGates`，缓存缺失时并发查询串行化登录并共享结果，对齐 trae-cliproxyapi `ensureConsoleCookie`）；管理查询路由在途单飞（`main.go` 的 `querySingleFlight`，并发 `/query` 请求共享同一次在途结果，串行请求仍实时查询）；Trae 测试支持 `-count>1` 重复运行（重置包级 Cookie 缓存）。
-- **源码**：由提交 `2374e40` 构建。
-- **预检**：静默窗口成立——近 10 分钟仅管理面板请求（gin_logger 无代理流量），容器网络命名空间内 `:8317` 已建立连接为 0。
-- **上传**：pscp 对该链路持续连接超时（plink 同期正常），改用 plink stdin 流式传输：本地 gzip+base64（3,487,440 字符文本）→ 远端 `base64 -d | gunzip` 落盘为 `.so.upload`，远端 sha256sum 与本地一致（解码时行尾 `\r` 会触发一条无害的 "invalid input" 告警，产物完整）。
-- **过程**：服务器端 `nohup setsid` 脚本（哈希校验 → 备份 → 权限同步 → 原子替换 → 重启 → 容器 IP 就绪探测 → 注册/版本/容器哈希校验，任一步失败自动回滚）。12:38:11 替换，12:38:12 重启，12:38:22 就绪（约 10 秒），全程零人工干预。
-- **验证**：三个插件均 `plugin registered`（本插件 `version=0.6.4`）；宿主与容器内哈希均为 `94d0005c…`；`.shadow/cliproxy-plugin-model-quota-cliproxyapi-94d0005c4218a04b329554057915ec15.so`；面板 HTTP 200（34,674 字节）；重启后无本插件相关 `[warn]`/`[error]`。
-- **收尾**：`*.bak-20261213123811`、`/tmp/mq-*` 上传/脚本/结果文件均已删除，插件目录无残留（同目录 `opencode-cliproxyapi.so`、`trae-cliproxyapi.so` 未动）。
-- **回滚**：在提交 `2374e40` 的父提交 `87f725f` 上构建 v0.6.3（代码与 `35a2d8d` 一致，仅文档差异），按「发布流程」替换重启。
-
-### 发布记录：OpenCode Go/Zen 合并卡片 v0.6.5（2026-12-18 15:11）
-
-- **变更**：线上 `.so` 由 `94d0005c4218a04b329554057915ec158289904d946fdd6496b589a03193ef70`（v0.6.4，SDK v8.1.22）更新为 `00213ba287bc591e865f5ed2f6e9e13e75f75165705d8b674421305aa68bff74`（v0.6.5，SDK v8.1.31，6,582,816 字节）。
-- **内容**：OpenCode Go/Zen 合并为一张标题为 `opencode` 的卡片，卡内分「Go 套餐」「Zen 余额」两段展示，共用一个 `opencode_api_key`；SDK 基线此前已升至 v8.1.31。
-- **源码**：由提交 `9d7fd00` 构建（版本号 0.6.5）。
-- **远端配置**：部署同时将 `/root/cli-proxy-api/etc/cli-proxy-api/config.yaml` 中 `plugins.configs.model-quota-cliproxyapi.deepseek_api_key` 注释停用（YAML 中无生效的 `deepseek_api_key`，原值保留在注释行），重启后确认仍处于停用状态。
-- **过程**：首次部署脚本因版本号提取正则未覆盖 `plugin_name` 字段导致误判并自动回滚（新产物哈希/面板实际正常）；修正校验后重新部署，15:11:03 备份并原子替换重启，15:11:04 插件完成注册。
-- **验证**：三个插件均 `plugin registered`（本插件 `version=0.6.5`，同目录 opencode v1.0.4、trae v0.1.0）；容器内哈希与产物一致；`.shadow/cliproxy-plugin-model-quota-cliproxyapi-00213ba287bc591e865f5ed2f6e9e13e.so`；面板 HTTP 200（36,363 字节）；`deepseek_api_key` 生效行数为 0。
-- **收尾**：`*.bak-20261218151103`、服务器端部署脚本与 `/tmp` 临时文件均已删除，插件目录无残留。
-- **回滚**：在提交 `2374e40` 上构建 v0.6.4（SDK v8.1.22）替换重启；远端 DeepSeek 配置停用需要保留时无需恢复。
-
-### 发布记录：OpenCode 卡片细节与 Trae 明细 v0.6.6（2026-12-18 15:38）
-
-- **变更**：线上 `.so` 由 `00213ba287bc591e865f5ed2f6e9e13e75f75165705d8b674421305aa68bff74`（v0.6.5，6,582,816 字节）更新为 `1a36be986a8326669adb4e8c9d7a52174e5435ce5142e177c966f6c19adde514`（v0.6.6，6,584,032 字节）。
-- **内容**：OpenCode 合并卡片标题改为 `OpenCode`，收紧间距并取消网格拉伸（卡片显示高度由 539px 降至 454px）；Trae 卡片的 token 已用量/总量明细并入「重置于」同一行。
-- **源码**：由提交 `28d8356` 构建。
-- **远端配置**：`deepseek_api_key` 保持注释停用（重启后确认生效行数为 0）。
-- **过程**：15:38:25 备份并原子替换重启；15:38:27 插件注册 v0.6.6。
-- **验证**：三个插件均 `plugin registered`（本插件 `version=0.6.6`，同目录 opencode v1.0.4、trae v0.1.0）；容器内哈希与产物一致；`.shadow/cliproxy-plugin-model-quota-cliproxyapi-1a36be986a8326669adb4e8c9d7a5217.so`；面板 HTTP 200（37,617 字节）；`deepseek_api_key` 生效行数为 0。
-- **收尾**：`*.bak-20261218153825`、服务器端部署脚本与 `/tmp` 临时文件均已删除，插件目录无残留。
-- **回滚**：在提交 `67e1a86` 上构建 v0.6.5（SHA-256 `00213ba2…`）替换重启。
-
-### 发布记录：Trae 明细缩短 v0.6.7（2026-12-18 15:49）
-
-- **变更**：线上 `.so` 由 `1a36be986a8326669adb4e8c9d7a52174e5435ce5142e177c966f6c19adde514`（v0.6.6，6,584,032 字节）更新为 `9263cb76ff50f445c900b2e82cd4f562bb3589e4be9ae95036442e9c7185e112`（v0.6.7，6,584,352 字节）。
-- **内容**：Trae 卡片仅显示缩短后的 token 用量（如「已用 0 / 5.00亿」），面板渲染时去掉 ` tokens（xx%）` 后缀，接口返回的完整明细不变。
-- **源码**：由提交 `e0edd79` 构建。
-- **远端配置**：`deepseek_api_key` 保持注释停用（重启后确认生效行数为 0）。
-- **过程**：15:49:26 备份并原子替换重启；15:49:28 插件注册 v0.6.7。
-- **验证**：三个插件均 `plugin registered`（本插件 `version=0.6.7`，同目录 opencode v1.0.4、trae v0.1.0）；容器内哈希与产物一致；`.shadow/cliproxy-plugin-model-quota-cliproxyapi-9263cb76ff50f445c900b2e82cd4f562.so`；面板 HTTP 200（37,899 字节）；`deepseek_api_key` 生效行数为 0。
-- **收尾**：`*.bak-20261218154926`、服务器端部署脚本与 `/tmp` 临时文件均已删除，插件目录无残留。
-- **回滚**：在提交 `773620e` 上构建 v0.6.6（SHA-256 `1a36be98…`）替换重启。
 
 ### 发布记录：Trae AI/ 模型开关 v0.6.9（2026-12-26 14:27）
 
 - **变更**：线上 `.so` 由 `9263cb76ff50f445c900b2e82cd4f562bb3589e4be9ae95036442e9c7185e112`（v0.6.7，SDK v8.1.31，6,584,352 字节）更新为 `c36f7e84a7d1295f31272693c1851a5d731eb617b5a5ac4fe38aced1aab04a30`（v0.6.9，SDK v8.1.38，6,585,776 字节）。
 - **内容**：新增 `trae_show_ai_models` 布尔配置（默认 `true`）：设为 `false` 时 Trae 额度卡片隐藏 `config_name` 以 `AI/` 开头的在役模型；同时带上 SDK 基线由 v8.1.31 升至 v8.1.38（无代码改造需求，详见审计结论）。
 - **源码**：由提交 `ada5f8b` 构建。
-- **远端配置**：`/root/cli-proxy-api/etc/cli-proxy-api/config.yaml` 的 `plugins.configs.model-quota-cliproxyapi` 下新增 `trae_show_ai_models: false`；`deepseek_api_key` 保持注释停用。
-- **预检**：静默窗口**未成立**——近 10 分钟有持续的 `POST /v1/messages?beta=true` 代理流量（来源 `172.20.0.4`），容器网络命名空间内 `:8317` 已建立连接 3 条；按用户明确部署指令继续执行，由服务器端脚本内置失败回滚兜底。
-- **上传**：pscp 连接超时（与 2026-12-13 相同），改用 plink stdin 流式传输（本地 gzip+base64 → 远端 `base64 -d | gunzip` 落盘 `.so.upload`），远端 sha256sum 与本地一致。
-- **过程**：服务器端 `nohup setsid` 脚本（哈希校验 → 备份插件与配置 → 写入 `trae_show_ai_models: false` → 权限同步原子替换 → 重启 → 容器 IP 就绪探测 → 注册/版本/容器哈希校验，任一步失败自动回滚插件与配置）。14:27:33 替换并重启，14:27:35–39 三个插件依次完成注册，面板就绪。
-- **验证**：三个插件均 `plugin registered`（本插件 `version=0.6.9`，同目录 qoder v0.1.0、trae v0.1.0）；容器内哈希与产物一致；`.shadow/cliproxy-plugin-model-quota-cliproxyapi-c36f7e84a7d1295f31272693c1851a5d.so`；面板 HTTP 200（37,899 字节）；`deepseek_api_key` 生效行数为 0；配置中 `trae_show_ai_models: false` 已生效；重启后无本插件相关 `[warn]`/`[error]`；配置属主权限保持 `root:root 600`。
-- **收尾**：`*.bak-20261226-142733`（插件与配置备份）、服务器端部署脚本与 `/tmp/mq-*` 临时文件均已删除，插件目录无残留。
-- **回滚**：在提交 `a20465b` 上构建 v0.6.8 替换重启（如需回到线上原 v0.6.7 则用提交 `e0edd79`），并删除远端配置中的 `trae_show_ai_models: false` 行后重启。
+- **远端配置**：`config.yaml` 的 `plugins.configs.model-quota-cliproxyapi` 下新增 `trae_show_ai_models: false`；`deepseek_api_key` 保持注释停用。
+- **预检**：静默窗口**未成立**（存在持续代理流量与 3 条已建立连接）；按用户明确部署指令继续执行，由服务器端脚本内置失败回滚兜底。
+- **过程**：plink stdin 流式上传；服务器端 `nohup setsid` 脚本（哈希校验 → 备份插件与配置 → 写入开关 → 权限同步原子替换 → 重启 → 容器 IP 就绪探测 → 注册/版本/容器哈希校验，失败自动回滚）。14:27:33 替换并重启，14:27:35–39 插件依次完成注册。
+- **验证**：所有已启用插件均 `plugin registered`（本插件 `version=0.6.9`）；容器内哈希与产物一致；`.shadow/cliproxy-plugin-model-quota-cliproxyapi-c36f7e84a7d1295f31272693c1851a5d.so`；面板 HTTP 200（37,899 字节）；`deepseek_api_key` 生效行数为 0；`trae_show_ai_models: false` 已生效；无本插件相关 `[warn]`/`[error]`；配置属主权限保持 `root:root 600`。
+- **收尾**：备份、服务器端部署脚本与 `/tmp/mq-*` 临时文件均已删除，插件目录无残留。
+- **回滚**：在提交 `a20465b` 上构建 v0.6.8 替换重启（如需回到 v0.6.7 则用提交 `e0edd79`），并删除远端配置中的 `trae_show_ai_models: false` 行后重启。
+
+### 历史发布记录（v0.6.0–v0.6.8）
+
+| 版本 | 日期 | 内容摘要 | 构建提交 |
+|---|---|---|---|
+| v0.6.0 | 2026-11-29 | 插件内嵌图标（data URL）；确立发布流程 | `7230b97` |
+| v0.6.1 | 2026-12-05 | OpenCode Go 退订信息态；面板空状态文案；SDK v8.1.15 | `24bbc4e` |
+| v0.6.2 | 2026-12-08 | SDK v8.1.18（零代码改动） | `7b67468` |
+| v0.6.3 | 2026-12-12 | SDK v8.1.22（零代码改动） | `35a2d8d` |
+| v0.6.4 | 2026-12-13 | Trae 登录单飞、查询单飞；确立 plink stdin 上传流程 | `2374e40` |
+| v0.6.5 | 2026-12-18 | OpenCode Go/Zen 合并卡片；远端停用 DeepSeek | `9d7fd00` |
+| v0.6.6 | 2026-12-18 | OpenCode 卡片细节；Trae 明细并入重置行 | `28d8356` |
+| v0.6.7 | 2026-12-18 | Trae 明细缩短 | `e0edd79` |
+| v0.6.8 | 2026-12-25 | SDK v8.1.38 基线升级（随 v0.6.9 上线） | `a20465b` |
+
+> 历史版本的完整校验与回滚细节见 git 提交历史；回滚时优先在原仓库目录从对应提交重建对应版本，按「发布流程」替换并重启。
