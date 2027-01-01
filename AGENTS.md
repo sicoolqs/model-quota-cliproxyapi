@@ -75,25 +75,25 @@ git push origin main
 
 ## CPA 版本适配与升级检查清单
 
-本插件基于 CLIProxyAPI v8 插件体系（当前插件最后完成审计的基线：2026-12-25 `v8.1.38`）。适配新版 CPA 时按本清单重跑合规审计，审计完成后用新结论替换本节，只保留最新一次审计信息。
+本插件基于 CLIProxyAPI v8 插件体系（当前插件最后完成审计的基线：2027-01-01 `v8.2.0`）。适配新版 CPA 时按本清单重跑合规审计，审计完成后用新结论替换本节，只保留最新一次审计信息。
 
-**2026-12-25（v8.1.38）审计结论**：`ABIVersion` 仍为 1；`SchemaVersionRawManagementResponse` 仍为 6；`SchemaVersion` 仍为 **16**（`sdk/pluginabi/types.go` 与 v8.1.35 的 SHA-256 完全相同：`B074204D3291D5CCA40F0D066AE722310A7DAC5653CE7CB5984933B1D3D36FE9`）。v8.1.36–v8.1.38 无任何 `plugin` 标题的提交，逐文件核对 `internal/pluginhost` 后仅两个非测试文件有变化，均不触及本插件路径：(1) `http_bridge.go`（+27/-1）新增 `hostUsageTransport`（`http.RoundTripper` 包装，调 `observer.ObserveHTTP(req)` 记录每次尝试的上游目标，对应 `feat(usage): expose observed upstream targets per attempt`）与 `hostHTTPClient.upstream` 字段——本插件走 `host.http.do` RPC 回调（`handleHostHTTPDo` 里 `newHTTPClientWithProxy(nil, ...)` 的 `upstream` 为 nil，回落到 `usage.UpstreamObserverFromContext(operation.ctx)`，管理回调上下文无 observer 注入，`observer == nil`，`client.Transport` 不包装，行为与 v8.1.35 一致）；即使将来带 observer 也只是只读观测请求 URL，不修改请求/响应/重定向；(2) `adapters_executors.go` 的 executor 流式路径把 `reporter.Upstream.WithContext(ctx)` 注入上下文并在 `buildExecutorRequestForCall` 传入 client——本插件不是 executor，不涉及。`management.go`、`loader_unix.go`、`loader_windows.go`、`host.go`、`rpc_schema.go`、`rpc_client.go`、`quota_provider.go`、`abi.go`、`http_operation_bridge.go`、`shadow*.go`、`platform.go`、`snapshot.go`、`stream_bridge.go` 全部逐字节一致；`sdk/pluginapi`、`sdk/pluginhost` 非测试文件无变化；`internal/api/server_management.go`、`api/server_management_v8.go`、`api/mux_listener.go`、`handlers/management/plugins.go` 逐字节一致，`handlers/management` 下仅 `api_tools.go` 与 `auth_files_provider_oauth.go` 有改动（与插件路由无关）。v8.1.36–v8.1.38 的其余改动为 Claude Opus/Sonnet 5.6 模型能力、Antigravity Unified OAuth、Claude CLI 指纹基线、Devin/Copilot 目录、translator/session 修复等，与本插件无关。ABI v2 状态不变：v1 入口仍是加载器回退目标，本插件继续走 v1 路径，**无需跟进**。**无需任何代码改造**。SDK 依赖已升级至 `v8.1.38`（实测 `go get` + `go mod tidy` + `CGO_ENABLED=1 go test ./...` 全绿，zig glibc 2.17 交叉编译通过；`go.mod` 除 CPA 版本行外无变化，`moego` 仍为 v0.1.0-alpha.6），`cpa-auto-update.env` 的 `EXPECTED_ABI=1` / `EXPECTED_SCHEMA=11` **无需调整**（ABI 未变；schema 16 的能力对本插件全部可选）。v0.6.9 已基于该基线构建并部署（见下方发布记录）。
+**2027-01-01（v8.2.0）审计结论**：`ABIVersion` 仍为 1；`SchemaVersionRawManagementResponse` 仍为 6；`SchemaVersion` 仍为 **16**（`sdk/pluginabi/types.go` 与 `sdk/pluginapi` 在 v8.1.38 → v8.2.0 之间逐字节未变，git blob SHA 对比确认）。v8.1.38 → v8.2.0 共 57 个提交（tag：v8.1.39–v8.1.44、v8.2.0），其中 **v8.2.0 含破坏性变更 `ac8a167c0`（PR #9463，`refactor(management)!: retire built-in v0 management endpoints`）**：内核退役**内置** `/v0/management` 路由（config、api-keys、logs、auth-files、各 oauth-url 等全部 404），但明确保留插件操作、插件商店、**插件自定义路由**与插件资源继续挂在 `/v0` 下；`internal/pluginhost/management.go` 的 `managementBasePath` 仍为 `/v0/management`，插件路由/资源前缀不变。退役的 method+path 对进入保留集（`retiredManagementRoutes`），防止插件抢注——全部是内置端点路径，与本插件的 `/v0/management/plugins/model-quota-cliproxyapi/query` 无任何冲突；`/v0/management/plugins`（列表）、`/plugins/:id/config`、`/plugins/:id/quota` 等插件操作路由原样保留，CPAMC 等面板不受影响。插件 OAuth 回调迁到 v8 端点（本插件无 OAuth，不涉及）；TUI/文档/示例同步迁移 `/v8/management`。`internal/pluginhost` 其余变化均不触及本插件路径：`management.go`/`snapshot.go` 仅把内部函数 `isReservedManagementRoute` 导出重命名为 `IsReservedManagementRoute`（无行为变化）；`host.go` 三个提交（`c98cb68a` 可注入模型目录源、`4192c0e5` 插件模型注册刷新 API、`af50119cc` refresh 时重新仲裁静态 executor 模型优先级）全部围绕模型目录/executor，本插件不是模型注册者也不是 executor；新增 `model_refresh.go`（`POST /v8/management/plugins/:id/models/refresh`，本插件不注册模型，不适用）；`host_callbacks.go`（`host.http.*` 回调分发）、`loader_unix.go`、`loader_windows.go`、`abi.go`、`rpc_schema.go`、`rpc_client.go`、`http_bridge.go`、`http_operation_bridge.go`、`stream_bridge.go`、`quota_provider.go`、`shadow*.go`、`platform.go` 逐字节未变；`adapters*`/`auth_*` 改动属 executor/auth 路径，不涉及。`sdk/pluginhost/host.go` 有变化（模型目录/刷新 SDK API），本插件未引入该包。其余 50+ 提交为内核 auth/executor/translator/Claude/Codex/Gemini 修复，与本插件无关。ABI v2 状态不变：v1 入口仍是加载器回退目标，本插件继续走 v1 路径，**无需跟进**。**无需任何代码改造**。SDK 依赖已升级至 `v8.2.0`（实测 `go get` + `go mod tidy` + `CGO_ENABLED=1 go test ./...` 全绿；`go.mod` 除 CPA 版本行外无变化，`moego` 仍为 v0.1.0-alpha.6），`cpa-auto-update.env` 的 `EXPECTED_ABI=1` / `EXPECTED_SCHEMA=11` **无需调整**。远端宿主由自动升级脚本推进到 v8.2.0+ 后，本插件已部署的 v0.6.9（SDK v8.1.38 基线）因 ABI 与线格式未变而继续兼容；下一个发版产物应基于 v8.2.0 构建。运维注意：宿主升级到 v8.2.0 后，人/工具若访问内核内置 v0 端点（如 `/v0/management/config`）会 404，需改用 `/v8/management`，与本插件无关。
 
-### 关于 `/v0/management` 的「废弃」注记（不要误读）
+### 关于 `/v0/management` 的退役（v8.2.0 已落地，不要误读）
 
-CPA 仓库 `AGENTS.md` 声称 `/v0/management` 已废弃——那**仅针对内核自身管理端点的维护策略**（v8 新功能只进 `/v8/management`，v0 冻结只修编译错误），不是移除。官方文档 `docs/management-api-v8.md` 明确 "The existing `/v0/management` API remains supported"。2026-12-13（v8.1.25）起 README 进一步公告：内置 `/v0/management` 端点计划于 **2027-01-01 00:00 UTC 退役**，需迁移到 `/v8/management`，但明确 **"Plugin-defined management endpoints and plugin resource paths are unaffected."**（插件自定义管理端点与插件资源路径不受影响）。
+**2027-01-01 起该退役已实际生效**：v8.2.0 提交 `ac8a167c0`（PR #9463）移除了内核内置的 `/v0/management` 路由（config、config.yaml、api-keys、logs、auth-files、各 oauth-url、quota/fetch 等），这些端点现在**未鉴权直接 404**，且退役的 method+path 对进入保留集，防止插件抢注。TUI、文档、示例与插件 OAuth 回调均已迁到 `/v8/management`（插件 OAuth 回调迁 v8 与本插件无关，本插件无 OAuth）。
 
-而**插件 Management API** 虽挂在同一前缀下，但属于 `internal/pluginhost` 子系统，是活跃维护的：
+但**插件 Management API**（`internal/pluginhost` 子系统）不受退役影响，已对照 v8.2.0 源码逐项核实：
 
 - `pluginhost/management.go` 的 `managementBasePath = "/v0/management"` 仍是插件路由注册的现行常量
-- v8 的插件商店、插件配置（`/plugins/:id/config`）、插件额度（`/plugins/:id/quota`）端点全部挂在 `/v0/management` 组下
-- 官方示例 `examples/plugin/management-api` 即此模式
+- `server_management.go` 的 `/v0/management` 组**只保留插件操作**：`GET /plugins`（插件列表）、plugin-store 三件套、`DELETE/PATCH /plugins/:id`、`GET/PUT/PATCH /plugins/:id/config`、`GET/POST/DELETE /plugins/:id/quota`
+- 插件自定义路由（本插件的 `/query`）与插件资源路径（本插件的面板）继续在 `/v0` 前缀下分发，退役保留集与它们零交集
 
-**结论：插件路由继续挂 `/v0/management` 是正确且安全的。** 若未来 CPA 官方迁移插件路由前缀，本插件只需改两处：`main.go` 的 `matchPath` 前缀列表 + `resources/index.html` 里面板 `fetch` 的请求路径字符串。
+**结论：插件路由继续挂 `/v0/management` 是正确且安全的（已按 v8.2.0 实码复核）。** 若未来 CPA 官方迁移插件路由前缀，本插件只需改两处：`main.go` 的 `matchPath` 前缀列表 + `resources/index.html` 里面板 `fetch` 的请求路径字符串。
 
 ### 升级新版 CPA 时的审计项
 
-0. **SDK 依赖**：本插件依赖 `github.com/router-for-me/CLIProxyAPI/v8`（当前 `v8.1.38`），仅引入 `sdk/pluginabi`（未引入 `sdk/pluginabi/v2`）。注意 v8.0.77 起该包改用 `github.com/MoeForge/moego/json`（带来一个间接依赖，产物增大 ~0.3MB），其序列化结果经验证与标准库一致。ABI 版本、RPC 方法名、信封结构均取自该包常量，不再手写字符串。升级 CPA 基线时执行 `go get github.com/router-for-me/CLIProxyAPI/v8@<新版本> && go mod tidy`，并用 `sdk_test.go` 的线格式测试确认信封输出未变。
+0. **SDK 依赖**：本插件依赖 `github.com/router-for-me/CLIProxyAPI/v8`（当前 `v8.2.0`），仅引入 `sdk/pluginabi`（未引入 `sdk/pluginabi/v2`）。注意 v8.0.77 起该包改用 `github.com/MoeForge/moego/json`（带来一个间接依赖，产物增大 ~0.3MB），其序列化结果经验证与标准库一致。ABI 版本、RPC 方法名、信封结构均取自该包常量，不再手写字符串。升级 CPA 基线时执行 `go get github.com/router-for-me/CLIProxyAPI/v8@<新版本> && go mod tidy`，并用 `sdk_test.go` 的线格式测试确认信封输出未变。
 1. `sdk/pluginabi/types.go`：核对 `ABIVersion`（当前 1）与 `SchemaVersion`（当前 16；本插件声明 6，官方明确保留旧版本语义，`RawManagementResponse` 阈值仍为 6）是否变化；若变化需同步 `main.go` 的 `cliproxy_plugin_init` 与 `registrationPayload`
 2. `internal/pluginhost/loader_*.go`：核对 C ABI 结构体与 `cliproxy_plugin_init` 符号名是否变化（v8.1.30 起加载器优先查找 `cliproxy_plugin_init_v2`，未找到则回退 v1）
 3. `internal/pluginhost/rpc_schema.go`：核对方法名（`plugin.register` / `management.register` / `management.handle` / `host.http.*`）与 JSON 字段名（rpc 外壳小写 tag、pluginapi 结构体大写无 tag）是否变化
@@ -104,7 +104,7 @@ CPA 仓库 `AGENTS.md` 声称 `/v0/management` 已废弃——那**仅针对内�
 
 - `host.http.do` 的请求体**没有 timeout 字段**，`timeout_ms` 会被宿主静默忽略。真实超时依赖 `host.http.operation_open` + 请求携带 `operation_id` + 超时后 `host.http.cancel`（已在 `hostbridge.go` 实现，旧版宿主自动降级为不可取消请求）
 - `plugin.quiesce` 已显式处理（返回空成功信封）；即使不处理，宿主对含 "unknown method" 的错误信封也仅记 Debug 日志（`host.go` 的 `quiesceUnsupported`）
-- `plugin.shutdown` 常量已加入 ABI（`MethodPluginShutdown`），但宿主（`v8.1.35` 与 `v8.1.38` 复核，`host.go` 自 v8.1.31 逐字节未变）仍无任何调用点，仅调用原生 `cliproxyPluginShutdown` 符号；插件已返回空成功信封做前向兼容
+- `plugin.shutdown` 常量已加入 ABI（`MethodPluginShutdown`），但宿主（至 `v8.2.0` 复核仍无任何调用点；v8.2.0 对 `host.go` 的改动仅涉及模型目录/刷新路径，未新增 shutdown 调用）仍只调用原生 `cliproxyPluginShutdown` 符号；插件已返回空成功信封做前向兼容
 - 动态库卸载时宿主不 `dlclose`（Go c-shared 运行时不安全），仅逻辑断开并调用原生 shutdown；热重载使用 shadow 副本，替换源文件不受影响
 
 ## 功能实现要点
